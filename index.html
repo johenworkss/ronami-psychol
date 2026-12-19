@@ -44,6 +44,12 @@
   .next { text-align: center; font: 18px/1.4 var(--serif); }
   .next small { display: block; font: 13px var(--sans); color: var(--ink-soft); margin-top: 2px; min-height: 1.4em; }
 
+  .phase { background: var(--card); border-radius: 18px; padding: 16px 18px; margin-top: 22px; }
+  .phase h2 { font: 500 17px var(--serif); color: var(--violet-deep); margin-bottom: 8px; }
+  .phase p { font-size: 15px; margin-top: 4px; }
+  .phase #fromYou { font: italic 16px/1.4 var(--serif); color: var(--violet-deep); margin-top: 10px; }
+  .phase #why { font-size: 12px; color: var(--ink-soft); margin-top: 10px; }
+
   .primary { display: block; width: 100%; margin: 26px 0 30px; padding: 17px; border: 0; border-radius: 14px;
              background: var(--violet); color: #fff; font-weight: 600; font-size: 17px; }
   .primary:active { background: var(--violet-deep); }
@@ -100,6 +106,14 @@
   </div>
   <p class="next" aria-live="polite"><span id="next"></span><small id="nextDate"></small></p>
 
+  <section class="phase" id="phase" aria-label="Today" hidden>
+    <h2 id="phaseTitle"></h2>
+    <p id="song"></p>
+    <p id="dish"></p>
+    <p id="fromYou"></p>
+    <p id="why"></p>
+  </section>
+
   <button class="primary" id="start"></button>
 
   <section class="card">
@@ -131,6 +145,7 @@
 
 <script type="module">
 import * as c from "./cycle.js";
+import { PHASES } from "./phases.js";
 
 const KEY = "rona-cycle-v1";
 const MOODS = ["Happy", "Calm", "Tired", "Cramps", "Moody", "Headache"];
@@ -180,6 +195,21 @@ function renderRing(t) {
   return p;
 }
 
+// The card is always about today, whatever day is selected in the calendar.
+function renderPhase(t) {
+  const ph = c.phase(state, t);
+  $("phase").hidden = !ph;
+  if (!ph) return;
+  const k = PHASES[ph.name];
+  $("phaseTitle").textContent = `${k.label} · day ${ph.day}`;
+  $("song").textContent = `♪ ${c.pickFor(k.songs, t)}`;
+  $("dish").textContent = c.pickFor(k.dishes, t);
+  $("fromYou").textContent = `“${c.pickFor(k.notes, t)}”`;
+  $("why").textContent = ph.cycles
+    ? `Based on your last ${ph.cycles} cycle${ph.cycles === 1 ? "" : "s"}, average ${ph.length} days.`
+    : "Using a 28-day guess until you log more cycles.";
+}
+
 function renderCalendar(t, p) {
   const [y, m] = month.split("-").map(Number);
   $("monthTitle").textContent = new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -213,6 +243,7 @@ function render() {
   const t = today();
   $("greeting").textContent = `${c.greeting(new Date().getHours())}, Rona`;
   const p = renderRing(t);
+  renderPhase(t);
   const start = $("start");
   start.textContent = state.open ? "My period ended today" : "My period started today";
   start.classList.toggle("ending", !!state.open);

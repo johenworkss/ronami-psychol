@@ -145,3 +145,25 @@ test("unreadable saved data is kept aside, not erased", async () => {
   await page.goto(url);
   assert.equal(await page.evaluate(() => localStorage.getItem("rona-cycle-v1-bad")), raw);
 });
+
+test("phase card hidden until a period is logged", async () => {
+  await page.goto(url);
+  assert.equal(await page.isHidden("#phase"), true);
+});
+test("phase card shows song, dish, note and why", async () => {
+  await page.goto(url);
+  await page.click('#cal [data-d="2026-12-06"]'); await page.click("#markDay"); // today 2026-12-19 → ovulation, day 14
+  assert.equal(await page.textContent("#phaseTitle"), "Ovulation · day 14");
+  assert.match(await page.textContent("#song"), /^♪ .+ · .+/);
+  assert.ok((await page.textContent("#dish")).trim());
+  assert.ok((await page.textContent("#fromYou")).trim());
+  assert.equal(await page.textContent("#why"), "Using a 28-day guess until you log more cycles.");
+});
+test("card moves to the next day's pick after midnight", async () => {
+  await page.goto(url);
+  await page.click('#cal [data-d="2026-12-06"]'); await page.click("#markDay");
+  const before = await page.textContent("#song");
+  await page.clock.setFixedTime(new Date(2026, 11, 20, 9, 0));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  assert.notEqual(await page.textContent("#song"), before);
+});

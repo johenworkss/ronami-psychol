@@ -1,7 +1,7 @@
 // Offline support: answer from cache at once, refresh the cache in the background
 // so a new deploy shows up on the next open.
-const CACHE = "rona-v2";
-const FILES = ["./", "./index.html", "./cycle.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./apple-touch-icon.png"];
+const CACHE = "rona-v3";
+const FILES = ["./", "./index.html", "./cycle.js", "./phases.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
