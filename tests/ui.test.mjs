@@ -189,3 +189,10 @@ test("saved data without recipes still loads", async () => {
   assert.equal(await page.textContent("#day"), "14");
   assert.equal(await page.locator("#recipeList li").count(), 0);
 });
+test("a broken phases.js hides the card but the tracker still works", async () => {
+  await page.route("**/phases.js", (r) => r.fulfill({ contentType: "text/javascript", body: "export const PHASES = {" }));
+  await page.goto(url);
+  await page.click("#start");
+  assert.equal(await page.textContent("#day"), "1");
+  assert.equal(await page.isHidden("#phase"), true);
+});

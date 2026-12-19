@@ -164,7 +164,9 @@
 
 <script type="module">
 import * as c from "./cycle.js";
-import { PHASES } from "./phases.js";
+// Loaded on its own: a typo in the content file, or a half-finished update, hides the card, never the tracker.
+let PHASES = null;
+try { ({ PHASES } = await import("./phases.js")); } catch {}
 
 const KEY = "rona-cycle-v1";
 const MOODS = ["Happy", "Calm", "Tired", "Cramps", "Moody", "Headache", "Sang today", "Cooked"];
@@ -216,10 +218,9 @@ function renderRing(t) {
 
 // The card is always about today, whatever day is selected in the calendar.
 function renderPhase(t) {
-  const ph = c.phase(state, t);
-  $("phase").hidden = !ph;
-  if (!ph) return;
-  const k = PHASES[ph.name];
+  const ph = c.phase(state, t), k = ph && PHASES?.[ph.name];
+  $("phase").hidden = !k;
+  if (!k) return;
   $("phaseTitle").textContent = `${k.label} · day ${ph.day}`;
   $("song").textContent = `♪ ${c.pickFor(k.songs, t)}`;
   $("dish").textContent = c.pickFor(k.dishes, t);
