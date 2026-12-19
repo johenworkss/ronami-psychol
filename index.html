@@ -106,7 +106,7 @@
   <p class="notice" id="iosHint" hidden><span>Tip: tap Share, then Add to Home Screen, so your notes stay safe.</span><button id="hintOk">OK</button></p>
 
   <header>
-    <h1 id="greeting">Hello, Rona</h1>
+    <h1 id="greeting">Hello, Ronami</h1>
     <p id="message">How are you, babes?</p>
   </header>
 
@@ -165,8 +165,9 @@
 <script type="module">
 import * as c from "./cycle.js";
 // Loaded on its own: a typo in the content file, or a half-finished update, hides the card, never the tracker.
+// Fetched without holding up startup; the card appears once it arrives.
 let PHASES = null;
-try { ({ PHASES } = await import("./phases.js")); } catch {}
+import("./phases.js").then((m) => { PHASES = m.PHASES; render(); }, () => {});
 
 const KEY = "rona-cycle-v1";
 const MOODS = ["Happy", "Calm", "Tired", "Cramps", "Moody", "Headache", "Sang today", "Cooked"];
