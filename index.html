@@ -140,8 +140,12 @@ const asDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return n
 const fmt = (iso, opts) => asDate(iso).toLocaleDateString("en-US", opts);
 
 function load() {
-  try { const raw = localStorage.getItem(KEY); return raw ? c.parseBackup(raw) : c.emptyState(); }
-  catch { return c.emptyState(); }
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); return raw ? c.parseBackup(raw) : c.emptyState(); }
+  catch { // keep what we couldn't read instead of overwriting it
+    try { if (raw) localStorage.setItem(KEY + "-bad", raw); } catch {}
+    return c.emptyState();
+  }
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); $("saveError").hidden = true; }
@@ -264,6 +268,14 @@ $("importFile").addEventListener("change", async (e) => {
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
 $("iosHint").hidden = !ios || state.hintSeen;
 $("hintOk").addEventListener("click", () => { $("iosHint").hidden = true; update({ ...state, hintSeen: true }); });
+
+// A home-screen app can stay open for days: catch up with the date when shown again.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  const t = today();
+  if (selected < t && month === selected.slice(0, 7)) { selected = t; month = t.slice(0, 7); }
+  update(c.settle(state, t));
+});
 
 render();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

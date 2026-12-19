@@ -127,3 +127,21 @@ test("installable: manifest is linked and valid", async () => {
   assert.equal(m.display, "standalone");
   assert.ok(m.icons.some((i) => i.sizes === "512x512"));
 });
+
+test("an app left open overnight catches up when shown again", async () => {
+  await page.clock.setFixedTime(new Date(2026, 11, 14, 9, 0));
+  await page.goto(url);
+  await page.click("#start");
+  await page.clock.setFixedTime(new Date(2026, 11, 17, 9, 0));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  assert.equal(await page.textContent("#day"), "4");
+  assert.equal(await page.textContent("#noteTitle"), "How are you today?");
+  assert.match(await page.getAttribute('#cal [data-d="2026-12-16"]', "class"), /period/);
+});
+
+test("unreadable saved data is kept aside, not erased", async () => {
+  const raw = '{"v":2,"days":["2026-12-06"],"cycles":[]}';
+  await page.addInitScript((r) => { if (!localStorage.getItem("rona-cycle-v1-bad")) localStorage.setItem("rona-cycle-v1", r); }, raw);
+  await page.goto(url);
+  assert.equal(await page.evaluate(() => localStorage.getItem("rona-cycle-v1-bad")), raw);
+});
