@@ -45,3 +45,50 @@ export function predict(days, today) {
 
 export const greeting = (hour) =>
   hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening";
+
+// State changes. All return a new state and never mutate the input.
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const clean = (days) => [...new Set(days)].sort();
+const span = (from, to) => Array.from({ length: diffDays(from, to) + 1 }, (_, i) => addDays(from, i));
+
+export const emptyState = () => ({ v: 1, days: [], open: null, notes: {}, hintSeen: false });
+
+export const startPeriod = (s, today) => ({ ...s, days: clean([...s.days, today]), open: today });
+
+export const endPeriod = (s, today) =>
+  s.open ? { ...s, days: clean([...s.days, ...span(s.open, today)]), open: null } : s;
+
+export function settle(s, today) {
+  if (!s.open || s.open > today) return s;
+  if (diffDays(s.open, today) < 10) return { ...s, days: clean([...s.days, ...span(s.open, today)]) };
+  const closed = s.days.filter((d) => d < s.open);
+  const end = addDays(s.open, periodLength(closed) - 1);
+  return { ...s, days: clean([...closed, ...span(s.open, end)]), open: null };
+}
+
+export function toggleDay(s, iso, today) {
+  if (iso > today) return s;
+  if (s.open && iso >= s.open && s.days.includes(iso)) // cut the running period here
+    return { ...s, days: s.days.filter((d) => d < iso), open: null };
+  const days = s.days.includes(iso) ? s.days.filter((d) => d !== iso) : clean([...s.days, iso]);
+  return { ...s, days };
+}
+
+export function setNote(s, iso, { moods, text }) {
+  const notes = { ...s.notes };
+  if (moods.length || text.trim()) notes[iso] = { moods: [...moods], text };
+  else delete notes[iso];
+  return { ...s, notes };
+}
+
+export function parseBackup(text) {
+  const bad = () => { throw new Error("Not a backup from this app"); };
+  let x;
+  try { x = JSON.parse(text); } catch { bad(); }
+  if (!x || x.v !== 1 || !Array.isArray(x.days) || !x.days.every((d) => typeof d === "string" && ISO.test(d))) bad();
+  if (!x.notes || typeof x.notes !== "object" || Array.isArray(x.notes)) bad();
+  if (x.open !== null && !(typeof x.open === "string" && ISO.test(x.open))) bad();
+  for (const [k, n] of Object.entries(x.notes))
+    if (!ISO.test(k) || !n || !Array.isArray(n.moods) || typeof n.text !== "string") bad();
+  return { v: 1, days: clean(x.days), open: x.open, notes: x.notes, hintSeen: !!x.hintSeen };
+}

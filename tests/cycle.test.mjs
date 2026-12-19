@@ -46,3 +46,52 @@ test("greeting by hour", () => {
   assert.equal(c.greeting(12), "Good afternoon");
   assert.equal(c.greeting(18), "Good evening");
 });
+
+const T = "2026-12-19";
+test("start then end fills the run", () => {
+  let s = c.startPeriod(c.emptyState(), "2026-12-15");
+  s = c.endPeriod(s, T);
+  assert.deepEqual(s.days, ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"]);
+  assert.equal(s.open, null);
+});
+test("settle fills open period up to today", () => {
+  const s = c.settle(c.startPeriod(c.emptyState(), "2026-12-17"), T);
+  assert.deepEqual(s.days, ["2026-12-17", "2026-12-18", "2026-12-19"]);
+  assert.equal(s.open, "2026-12-17");
+});
+test("settle auto-closes a forgotten period after 10 days", () => {
+  const s = c.settle(c.startPeriod(c.emptyState(), "2026-12-01"), T);
+  assert.equal(s.open, null);
+  assert.equal(s.days.length, 5);
+  assert.equal(s.days.at(-1), "2026-12-05");
+});
+test("auto-close uses closed periods only for the length", () => {
+  let s = c.endPeriod(c.startPeriod(c.emptyState(), "2026-11-01"), "2026-11-03"); // 3 days
+  s = c.settle(c.startPeriod(s, "2026-12-01"), T);
+  assert.equal(s.days.at(-1), "2026-12-03");
+});
+test("toggleDay ignores future days and does not mutate", () => {
+  const s = c.emptyState();
+  assert.equal(c.toggleDay(s, "2026-12-20", T), s);
+  const s2 = c.toggleDay(s, "2026-12-10", T);
+  assert.deepEqual(s2.days, ["2026-12-10"]);
+  assert.deepEqual(s.days, []);
+  assert.deepEqual(c.toggleDay(s2, "2026-12-10", T).days, []);
+});
+test("removing a day inside the open period ends it there", () => {
+  const s = c.settle(c.startPeriod(c.emptyState(), "2026-12-16"), T);
+  const s2 = c.toggleDay(s, "2026-12-18", T);
+  assert.equal(s2.open, null);
+  assert.deepEqual(s2.days, ["2026-12-16", "2026-12-17"]);
+});
+test("empty note is removed", () => {
+  const s = c.setNote(c.setNote(c.emptyState(), T, { moods: ["Happy"], text: "" }), T, { moods: [], text: "  " });
+  assert.deepEqual(s.notes, {});
+});
+test("parseBackup rejects junk and accepts a real backup", () => {
+  assert.throws(() => c.parseBackup("hello"), /Not a backup/);
+  assert.throws(() => c.parseBackup('{"v":1,"days":["yesterday"],"notes":{},"open":null}'), /Not a backup/);
+  assert.throws(() => c.parseBackup("null"), /Not a backup/);
+  const good = { v: 1, days: ["2026-12-06"], notes: {}, open: null, hintSeen: true };
+  assert.deepEqual(c.parseBackup(JSON.stringify(good)), good);
+});
