@@ -94,7 +94,7 @@ test("parseBackup rejects junk and accepts a real backup", () => {
   assert.throws(() => c.parseBackup('{"v":1,"days":["yesterday"],"notes":{},"open":null}'), /Not a backup/);
   assert.throws(() => c.parseBackup("null"), /Not a backup/);
   const good = { v: 1, days: ["2026-12-06"], notes: {}, open: null, hintSeen: true };
-  assert.deepEqual(c.parseBackup(JSON.stringify(good)), good);
+  assert.deepEqual(c.parseBackup(JSON.stringify(good)), { ...good, recipes: [] });
 });
 
 const two = { ...c.emptyState(), days: ["2026-12-06", "2026-12-07"] }; // ovulation 2026-12-20
@@ -136,4 +136,18 @@ test("every phase has full content", () => {
     for (const s of [...p.songs, ...p.dishes, ...p.notes]) assert.ok(typeof s === "string" && s.trim(), k);
   }
   assert.ok(PHASES.ovulation.songs.some((s) => s.startsWith("Making Love Out of Nothing at All")));
+});
+test("recipes add, trim, ignore blank, remove", () => {
+  let s = c.addRecipe(c.emptyState(), "  Lola's adobo  ");
+  assert.deepEqual(s.recipes, ["Lola's adobo"]);
+  assert.equal(c.addRecipe(s, "   "), s);
+  assert.deepEqual(c.removeRecipe(s, 0).recipes, []);
+});
+test("parseBackup keeps old backups and checks recipes", () => {
+  const old = JSON.stringify({ v: 1, days: [], open: null, notes: {} });
+  assert.deepEqual(c.parseBackup(old).recipes, []);
+  const withR = JSON.stringify({ v: 1, days: [], open: null, notes: {}, recipes: ["Pancit"] });
+  assert.deepEqual(c.parseBackup(withR).recipes, ["Pancit"]);
+  const bad = JSON.stringify({ v: 1, days: [], open: null, notes: {}, recipes: [3] });
+  assert.throws(() => c.parseBackup(bad), /Not a backup from this app/);
 });

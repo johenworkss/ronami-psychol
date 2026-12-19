@@ -72,7 +72,13 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const clean = (days) => [...new Set(days)].sort();
 const span = (from, to) => Array.from({ length: diffDays(from, to) + 1 }, (_, i) => addDays(from, i));
 
-export const emptyState = () => ({ v: 1, days: [], open: null, notes: {}, hintSeen: false });
+export const emptyState = () => ({ v: 1, days: [], open: null, notes: {}, recipes: [], hintSeen: false });
+
+export function addRecipe(s, text) {
+  const t = text.trim();
+  return t ? { ...s, recipes: [...s.recipes, t] } : s;
+}
+export const removeRecipe = (s, i) => ({ ...s, recipes: s.recipes.filter((_, j) => j !== i) });
 
 export const startPeriod = (s, today) => ({ ...s, days: clean([...s.days, today]), open: today });
 
@@ -111,5 +117,7 @@ export function parseBackup(text) {
   if (x.open !== null && !(typeof x.open === "string" && ISO.test(x.open))) bad();
   for (const [k, n] of Object.entries(x.notes))
     if (!ISO.test(k) || !n || !Array.isArray(n.moods) || typeof n.text !== "string") bad();
-  return { v: 1, days: clean(x.days), open: x.open, notes: x.notes, hintSeen: !!x.hintSeen };
+  const recipes = x.recipes ?? []; // older saves have no recipes
+  if (!Array.isArray(recipes) || !recipes.every((r) => typeof r === "string")) bad();
+  return { v: 1, days: clean(x.days), open: x.open, notes: x.notes, recipes, hintSeen: !!x.hintSeen };
 }

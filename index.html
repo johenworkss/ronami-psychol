@@ -84,6 +84,16 @@
   textarea { width: 100%; margin-top: 12px; min-height: 70px; border: 1.5px solid var(--card); border-radius: 12px; padding: 10px 12px;
              background: #fff; font: 15px/1.4 var(--sans); color: var(--ink); resize: vertical; }
 
+  .recipes { margin-top: 18px; }
+  .recipes h2 { font: 500 20px var(--serif); margin-bottom: 6px; }
+  #recipeList { list-style: none; padding: 0; }
+  #recipeList li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--paper); overflow-wrap: anywhere; }
+  #recipeList li button { flex: none; width: 40px; height: 40px; border: 0; background: none; color: var(--violet); font-size: 20px; border-radius: 50%; }
+  .recipe-add { display: flex; gap: 8px; margin-top: 10px; }
+  .recipe-add input { flex: 1; min-width: 0; border: 1.5px solid var(--card); border-radius: 12px; padding: 10px 12px; background: #fff; font: 15px var(--sans); color: var(--ink); }
+  .recipe-add input:focus-visible, #recipeList button:focus-visible { outline: 3px solid var(--lavender); outline-offset: 2px; }
+  .recipe-add button { border: 0; border-radius: 12px; padding: 0 18px; background: var(--violet); color: #fff; font-weight: 600; }
+
   footer { margin-top: 26px; display: flex; justify-content: center; gap: 22px; }
   #importError { text-align: center; font-size: 14px; color: var(--violet-deep); margin-top: 8px; }
   .fine { margin-top: 14px; font-size: 12px; color: var(--ink-soft); text-align: center; }
@@ -135,6 +145,15 @@
     </div>
   </section>
 
+  <section class="card recipes" id="recipes">
+    <h2>My recipes</h2>
+    <ul id="recipeList"></ul>
+    <div class="recipe-add">
+      <input id="recipeInput" maxlength="120" aria-label="New recipe" placeholder="Add a recipe…">
+      <button id="addRecipe">Add</button>
+    </div>
+  </section>
+
   <footer>
     <button class="link" id="export">Back up</button>
     <button class="link" id="import">Restore</button>
@@ -148,7 +167,7 @@ import * as c from "./cycle.js";
 import { PHASES } from "./phases.js";
 
 const KEY = "rona-cycle-v1";
-const MOODS = ["Happy", "Calm", "Tired", "Cramps", "Moody", "Headache"];
+const MOODS = ["Happy", "Calm", "Tired", "Cramps", "Moody", "Headache", "Sang today", "Cooked"];
 const $ = (id) => document.getElementById(id);
 const today = () => c.localISO(new Date());
 const asDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -239,6 +258,17 @@ function renderNote(t) {
   if (document.activeElement !== $("text")) $("text").value = n.text;
 }
 
+// Her own text: built with textContent, never as HTML.
+function renderRecipes() {
+  $("recipeList").replaceChildren(...state.recipes.map((r, i) => {
+    const li = document.createElement("li"), span = document.createElement("span"), b = document.createElement("button");
+    span.textContent = r;
+    b.textContent = "×"; b.dataset.i = i; b.setAttribute("aria-label", `Remove ${r}`);
+    li.append(span, b);
+    return li;
+  }));
+}
+
 function render() {
   const t = today();
   $("greeting").textContent = `${c.greeting(new Date().getHours())}, Rona`;
@@ -249,6 +279,7 @@ function render() {
   start.classList.toggle("ending", !!state.open);
   renderCalendar(t, p);
   renderNote(t);
+  renderRecipes();
 }
 
 $("start").addEventListener("click", () => {
@@ -276,6 +307,17 @@ $("chips").addEventListener("click", (e) => {
 $("text").addEventListener("input", (e) => {
   const n = state.notes[selected] || { moods: [], text: "" };
   update(c.setNote(state, selected, { moods: n.moods, text: e.target.value }));
+});
+
+function addRecipe() {
+  update(c.addRecipe(state, $("recipeInput").value));
+  $("recipeInput").value = "";
+}
+$("addRecipe").addEventListener("click", addRecipe);
+$("recipeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") addRecipe(); });
+$("recipeList").addEventListener("click", (e) => {
+  const i = e.target.closest("button")?.dataset.i;
+  if (i != null) update(c.removeRecipe(state, Number(i)));
 });
 
 $("export").addEventListener("click", () => {

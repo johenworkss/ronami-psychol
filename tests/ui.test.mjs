@@ -167,3 +167,25 @@ test("card moves to the next day's pick after midnight", async () => {
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   assert.notEqual(await page.textContent("#song"), before);
 });
+test("new chips exist and toggle", async () => {
+  await page.goto(url);
+  await page.click('.chip:text-is("Sang today")');
+  assert.equal(await page.getAttribute('.chip:text-is("Sang today")', "aria-pressed"), "true");
+  assert.ok(await page.isVisible('.chip:text-is("Cooked")'));
+});
+test("a recipe is added, shown literally, and survives reload", async () => {
+  await page.goto(url);
+  await page.fill("#recipeInput", "<b>Shrimp</b> & okra");
+  await page.press("#recipeInput", "Enter");
+  await page.reload();
+  assert.equal(await page.textContent("#recipeList li span"), "<b>Shrimp</b> & okra");
+  await page.click('#recipeList button[aria-label^="Remove"]');
+  assert.equal(await page.locator("#recipeList li").count(), 0);
+});
+test("saved data without recipes still loads", async () => {
+  const raw = JSON.stringify({ v: 1, days: ["2026-12-06"], open: null, notes: {}, hintSeen: true });
+  await page.addInitScript((r) => localStorage.setItem("rona-cycle-v1", r), raw);
+  await page.goto(url);
+  assert.equal(await page.textContent("#day"), "14");
+  assert.equal(await page.locator("#recipeList li").count(), 0);
+});
