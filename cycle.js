@@ -32,3 +32,16 @@ export function periodLength(days) {
   const r = runs(days);
   return r.length ? avg(r.map((x) => diffDays(x.start, x.end) + 1)) : 5;
 }
+
+export function predict(days, today) {
+  const s = starts(days);
+  if (!s.length) return null;
+  const last = s.at(-1), length = cycleLength(days);
+  const nextStart = addDays(last, length), daysUntil = diffDays(today, nextStart);
+  const ovulation = addDays(nextStart, -14);
+  return { day: diffDays(last, today) + 1, length, nextStart, daysUntil, late: daysUntil < 0,
+    fertileFrom: addDays(ovulation, -5), fertileTo: ovulation };
+}
+
+export const greeting = (hour) =>
+  hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening";

@@ -28,3 +28,21 @@ test("periodLength averages runs, default 5", () => {
   assert.equal(c.periodLength([]), 5);
   assert.equal(c.periodLength(["2026-11-08", "2026-11-09", "2026-11-10", "2026-12-06", "2026-12-07"]), 3);
 });
+
+test("predict with default length", () => {
+  const p = c.predict(["2026-12-06", "2026-12-07"], "2026-12-19");
+  assert.deepEqual(p, { day: 14, length: 28, nextStart: "2027-01-03", daysUntil: 15,
+    late: false, fertileFrom: "2026-12-15", fertileTo: "2026-12-20" });
+});
+test("predict late", () => {
+  const p = c.predict(["2026-11-01"], "2026-12-02");
+  assert.equal(p.late, true);
+  assert.equal(p.daysUntil, -3);
+});
+test("predict null when empty", () => assert.equal(c.predict([], "2026-12-19"), null));
+test("greeting by hour", () => {
+  assert.equal(c.greeting(4), "Good evening");
+  assert.equal(c.greeting(5), "Good morning");
+  assert.equal(c.greeting(12), "Good afternoon");
+  assert.equal(c.greeting(18), "Good evening");
+});
