@@ -95,3 +95,35 @@ test("parseBackup rejects junk and accepts a real backup", () => {
   const good = { v: 1, days: ["2026-12-06"], notes: {}, open: null, hintSeen: true };
   assert.deepEqual(c.parseBackup(JSON.stringify(good)), good);
 });
+
+const two = { ...c.emptyState(), days: ["2026-12-06", "2026-12-07"] }; // ovulation 2026-12-20
+test("phase is null with no periods", () => {
+  assert.equal(c.phase(c.emptyState(), "2026-12-19"), null);
+});
+test("phase names across a cycle", () => {
+  assert.equal(c.phase(two, "2026-12-07").name, "period");
+  assert.equal(c.phase(two, "2026-12-10").name, "follicular");
+  for (const d of ["2026-12-19", "2026-12-20", "2026-12-21"]) assert.equal(c.phase(two, d).name, "ovulation");
+  assert.equal(c.phase(two, "2026-12-22").name, "luteal");
+  assert.equal(c.phase(two, "2027-01-02").name, "luteal");
+});
+test("phase is period when a period is open or today is marked by hand", () => {
+  assert.equal(c.phase({ ...two, open: "2026-12-06" }, "2026-12-10").name, "period");
+  assert.equal(c.phase({ ...two, days: [...two.days, "2026-12-15"] }, "2026-12-15").name, "period");
+});
+test("phase late", () => {
+  assert.equal(c.phase({ ...c.emptyState(), days: ["2026-11-01"] }, "2026-12-02").name, "late");
+});
+test("phase reports the basis of the estimate", () => {
+  assert.deepEqual(c.phase(two, "2026-12-10"), { name: "follicular", day: 5, cycles: 0, length: 28 });
+  const d = ["2026-01-01", "2026-01-28", "2026-02-26", "2026-05-27", "2026-06-26"];
+  const p = c.phase({ ...c.emptyState(), days: d }, "2026-07-01");
+  assert.equal(p.cycles, 3); assert.equal(p.length, 29);
+});
+test("pickFor is stable within a day and moves the next day", () => {
+  const list = ["a", "b", "c"];
+  assert.equal(c.pickFor(list, "2026-12-19"), c.pickFor(list, "2026-12-19"));
+  assert.notEqual(c.pickFor(list, "2026-12-19"), c.pickFor(list, "2026-12-20"));
+  assert.equal(c.pickFor(list, "2026-01-01"), "a");
+  assert.ok(list.includes(c.pickFor(list, "2025-12-30"))); // before the epoch
+});

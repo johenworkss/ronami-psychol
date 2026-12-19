@@ -22,9 +22,13 @@ export function runs(days) {
 
 export const starts = (days) => runs(days).map((r) => r.start);
 
-export function cycleLength(days) {
+export function cycleGaps(days) {
   const s = starts(days);
-  const gaps = s.slice(1).map((d, i) => diffDays(s[i], d)).filter((g) => g >= 15 && g <= 60).slice(-6);
+  return s.slice(1).map((d, i) => diffDays(s[i], d)).filter((g) => g >= 15 && g <= 60).slice(-6);
+}
+
+export function cycleLength(days) {
+  const gaps = cycleGaps(days);
   return gaps.length ? avg(gaps) : 28;
 }
 
@@ -42,6 +46,23 @@ export function predict(days, today) {
   return { day: diffDays(last, today) + 1, length, nextStart, daysUntil, late: daysUntil < 0,
     fertileFrom: addDays(ovulation, -5), fertileTo: ovulation };
 }
+
+export function phase(s, today) {
+  const p = predict(s.days, today);
+  if (!p) return null;
+  const ov = p.fertileTo;
+  const name = s.open || s.days.includes(today) ? "period"
+    : p.late ? "late"
+    : today >= addDays(ov, -1) && today <= addDays(ov, 1) ? "ovulation"
+    : today > addDays(ov, 1) ? "luteal" : "follicular";
+  return { name, day: p.day, cycles: cycleGaps(s.days).length, length: p.length };
+}
+
+// Same pick all day, the next item tomorrow.
+export const pickFor = (list, today) => {
+  const n = list.length;
+  return list[((diffDays("2026-01-01", today) % n) + n) % n];
+};
 
 export const greeting = (hour) =>
   hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening";
