@@ -109,3 +109,21 @@ test("export downloads a dated backup", async () => {
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);
   assert.equal(dl.suggestedFilename(), "rona-cycle-2026-12-19.json");
 });
+
+test("works offline after first visit", async () => {
+  await page.goto(url);
+  await page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 10000 });
+  await context.setOffline(true);
+  await page.reload();
+  assert.equal(await page.textContent("#message"), "How are you, babes?");
+  assert.equal(await page.textContent("#next"), "Tap below when your period starts");
+});
+
+test("installable: manifest is linked and valid", async () => {
+  await page.goto(url);
+  const href = await page.getAttribute('link[rel="manifest"]', "href");
+  const m = await (await fetch(new URL(href, url))).json();
+  assert.equal(m.name, "For Rona");
+  assert.equal(m.display, "standalone");
+  assert.ok(m.icons.some((i) => i.sizes === "512x512"));
+});

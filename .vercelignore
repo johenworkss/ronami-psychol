@@ -1,0 +1,5 @@
+tests/
+docs/
+.superpowers/
+package.json
+README.md
