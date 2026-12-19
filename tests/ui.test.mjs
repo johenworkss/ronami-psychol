@@ -1,0 +1,111 @@
+import { test, before, after, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const { chromium, devices } = createRequire(import.meta.url)("playwright");
+const root = fileURLToPath(new URL("..", import.meta.url));
+const types = { ".html": "text/html", ".js": "text/javascript", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png" };
+
+let server, url, browser, context, page;
+
+before(async () => {
+  server = createServer(async (req, res) => {
+    const path = new URL(req.url, "http://x").pathname;
+    const file = join(root, normalize(path === "/" ? "/index.html" : path));
+    try { res.writeHead(200, { "content-type": types[extname(file)] || "text/plain" }).end(await readFile(file)); }
+    catch { res.writeHead(404).end(); }
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  url = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+after(async () => { await browser.close(); server.close(); });
+
+beforeEach(async () => {
+  context = await browser.newContext({ ...devices["iPhone 13"] });
+  page = await context.newPage();
+  page.setDefaultTimeout(3000);
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 20, 0));
+});
+afterEach(async () => { await context.close(); });
+
+test("first open shows greeting and empty state", async () => {
+  await page.goto(url);
+  assert.equal(await page.textContent("#greeting"), "Good evening, Rona");
+  assert.equal(await page.textContent("#message"), "How are you, babes?");
+  assert.equal(await page.textContent("#next"), "Tap below when your period starts");
+  assert.doesNotMatch(await page.textContent("body"), /NaN|Day 0|undefined/);
+});
+
+test("logging a period updates ring and survives reload", async () => {
+  await page.goto(url);
+  await page.click("#start");
+  assert.equal(await page.textContent("#day"), "1");
+  assert.equal(await page.textContent("#start"), "My period ended today");
+  await page.reload();
+  assert.equal(await page.textContent("#day"), "1");
+  assert.equal(await page.textContent("#next"), "Next one in about 28 days");
+});
+
+test("tapping a past day and marking it as a period day", async () => {
+  await page.goto(url);
+  await page.click('#cal [data-d="2026-12-06"]');
+  assert.equal(await page.textContent("#noteTitle"), "Sunday, December 6");
+  await page.click("#markDay");
+  assert.equal(await page.getAttribute('#cal [data-d="2026-12-06"]', "class").then((c) => c.includes("period")), true);
+  assert.equal(await page.textContent("#day"), "14");
+  assert.equal(await page.isVisible("#markDay"), true);
+  await page.click('#cal [data-d="2026-12-25"]');
+  assert.equal(await page.isVisible("#markDay"), false);
+});
+
+test("month navigation", async () => {
+  await page.goto(url);
+  assert.equal(await page.textContent("#monthTitle"), "December 2026");
+  await page.click("#nextMonth");
+  assert.equal(await page.textContent("#monthTitle"), "January 2027");
+});
+
+test("notes and moods are saved", async () => {
+  await page.goto(url);
+  await page.click('#chips button:text("Cramps")');
+  await page.fill("#text", "Tea helped");
+  await page.reload();
+  assert.equal(await page.getAttribute('#chips button:text("Cramps")', "aria-pressed"), "true");
+  assert.equal(await page.inputValue("#text"), "Tea helped");
+});
+
+test("storage failure shows message, no crash", async () => {
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error("quota"); }; });
+  await page.goto(url);
+  await page.click("#start");
+  assert.equal(await page.isVisible("#saveError"), true);
+  assert.equal(await page.textContent("#day"), "1");
+});
+
+test("bad import keeps data and shows why", async () => {
+  await page.goto(url);
+  await page.click("#start");
+  await page.setInputFiles("#importFile", { name: "x.json", mimeType: "application/json", buffer: Buffer.from("hello") });
+  assert.match(await page.textContent("#importError"), /Not a backup/);
+  assert.equal(await page.textContent("#day"), "1");
+});
+
+test("good import replaces data after confirm", async () => {
+  await page.goto(url);
+  page.on("dialog", (d) => d.accept());
+  const backup = { v: 1, days: ["2026-12-06", "2026-12-07"], open: null, notes: {}, hintSeen: true };
+  await page.setInputFiles("#importFile", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
+  await page.waitForFunction(() => document.querySelector("#day").textContent === "14");
+});
+
+test("export downloads a dated backup", async () => {
+  await page.goto(url);
+  await page.click("#start");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);
+  assert.equal(dl.suggestedFilename(), "rona-cycle-2026-12-19.json");
+});

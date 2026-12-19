@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FBF7EE">
+<title>For Rona</title>
+<style>
+  :root {
+    --paper: #FBF7EE; --card: #F2EBDD; --ink: #2E1F3D; --ink-soft: #6E6178;
+    --violet: #6B3FA0; --violet-deep: #4B2A75; --lavender: #C9B5E6;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans);
+         padding: max(28px, env(safe-area-inset-top)) 22px max(40px, env(safe-area-inset-bottom)); max-width: 440px; margin: 0 auto; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, textarea:focus-visible { outline: 3px solid var(--lavender); outline-offset: 2px; }
+
+  .notice { background: var(--card); border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-bottom: 18px; display: flex; gap: 10px; align-items: start; }
+  .notice button { margin-left: auto; background: none; border: 0; color: var(--violet); font-size: 14px; }
+  .notice.error { color: var(--violet-deep); border: 1.5px solid var(--lavender); }
+
+  header h1 { font: 500 30px/1.15 var(--serif); letter-spacing: -.01em; }
+  header p { font: italic 17px/1.45 var(--serif); color: var(--violet-deep); margin-top: 8px; max-width: 30ch; }
+
+  .ring { position: relative; width: 230px; height: 230px; margin: 34px auto 10px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 6; }
+  .ring .track { stroke: var(--card); }
+  .ring .arc { stroke: var(--violet); stroke-linecap: round; transition: stroke-dashoffset 1.2s cubic-bezier(.2,.7,.2,1); }
+  .ring .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ring .day { font: 500 64px/1 var(--serif); color: var(--violet-deep); }
+  .ring .day.hello { font-size: 40px; font-style: italic; }
+  .ring .of { font-size: 14px; color: var(--ink-soft); margin-top: 6px; }
+  .next { text-align: center; font: 18px/1.4 var(--serif); }
+  .next small { display: block; font: 13px var(--sans); color: var(--ink-soft); margin-top: 2px; min-height: 1.4em; }
+
+  .primary { display: block; width: 100%; margin: 26px 0 30px; padding: 17px; border: 0; border-radius: 14px;
+             background: var(--violet); color: #fff; font-weight: 600; font-size: 17px; }
+  .primary:active { background: var(--violet-deep); }
+  .primary.ending { background: var(--card); color: var(--violet-deep); box-shadow: inset 0 0 0 1.5px var(--lavender); }
+
+  section.card { background: var(--card); border-radius: 18px; padding: 18px 16px 16px; }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .cal-head h2 { font: 500 20px var(--serif); }
+  .cal-head button { width: 40px; height: 40px; border: 0; background: none; color: var(--violet); font-size: 22px; border-radius: 50%; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-soft); margin-bottom: 10px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+  .legend .p { background: var(--violet); }
+  .legend .f { border: 2px solid var(--lavender); }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal .wd { font-size: 11px; color: var(--ink-soft); padding-bottom: 4px; }
+  .cal button { aspect-ratio: 1; border: 0; background: none; font-size: 15px; border-radius: 50%; position: relative; }
+  .cal button.future { color: var(--ink-soft); }
+  .cal button.period { background: var(--violet); color: #fff; }
+  .cal button.fertile { box-shadow: inset 0 0 0 2px var(--lavender); }
+  .cal button.selected { outline: 2px solid var(--violet-deep); outline-offset: -1px; }
+  .cal button.today::after { content: ""; position: absolute; left: 32%; right: 32%; bottom: 5px; height: 2px; background: currentColor; border-radius: 1px; }
+  .cal button.note::before { content: ""; position: absolute; top: 5px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--violet-deep); }
+  .cal button.period.note::before { background: #fff; }
+
+  .day-note { margin-top: 16px; }
+  .day-note-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+  .day-note h3 { font: 500 17px var(--serif); }
+  .link { background: none; border: 0; color: var(--violet); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1.5px solid var(--lavender); background: var(--paper); border-radius: 999px; padding: 7px 14px; font-size: 14px; }
+  .chip[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: #fff; }
+  textarea { width: 100%; margin-top: 12px; min-height: 70px; border: 1.5px solid var(--card); border-radius: 12px; padding: 10px 12px;
+             background: #fff; font: 15px/1.4 var(--sans); color: var(--ink); resize: vertical; }
+
+  footer { margin-top: 26px; display: flex; justify-content: center; gap: 22px; }
+  #importError { text-align: center; font-size: 14px; color: var(--violet-deep); margin-top: 8px; }
+  .fine { margin-top: 14px; font-size: 12px; color: var(--ink-soft); text-align: center; }
+
+  @media (prefers-reduced-motion: reduce) { .ring .arc { transition: none; } }
+</style>
+</head>
+<body>
+  <p class="notice error" id="saveError" role="alert" hidden>Couldn't save on this phone. Your changes will be lost when you close the app.</p>
+  <p class="notice" id="iosHint" hidden><span>Tip: tap Share, then Add to Home Screen, so your notes stay safe.</span><button id="hintOk">OK</button></p>
+
+  <header>
+    <h1 id="greeting">Hello, Rona</h1>
+    <p id="message">How are you, babes?</p>
+  </header>
+
+  <div class="ring" id="ring" role="img">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="54"/><circle class="arc" cx="60" cy="60" r="54"/></svg>
+    <div class="center" aria-hidden="true"><div class="day" id="day"></div><div class="of" id="of"></div></div>
+  </div>
+  <p class="next" aria-live="polite"><span id="next"></span><small id="nextDate"></small></p>
+
+  <button class="primary" id="start"></button>
+
+  <section class="card">
+    <div class="cal-head">
+      <button id="prevMonth" aria-label="Previous month">‹</button>
+      <h2 id="monthTitle"></h2>
+      <button id="nextMonth" aria-label="Next month">›</button>
+    </div>
+    <div class="legend"><span><i class="p"></i>Period</span><span><i class="f"></i>Fertile (estimate)</span></div>
+    <div class="cal" id="cal"></div>
+
+    <div class="day-note">
+      <div class="day-note-head">
+        <h3 id="noteTitle"></h3>
+        <button class="link" id="markDay"></button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <textarea id="text" placeholder="A note for yourself…" aria-label="Note"></textarea>
+    </div>
+  </section>
+
+  <footer>
+    <button class="link" id="export">Back up</button>
+    <button class="link" id="import">Restore</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </footer>
+  <p id="importError" role="alert"></p>
+  <p class="fine">Fertile days are a rough estimate. Not for birth control.<br>Everything stays on this phone.</p>
+
+<script type="module">
+import * as c from "./cycle.js";
+
+const KEY = "rona-cycle-v1";
+const MOODS = ["Happy", "Calm", "Tired", "Cramps", "Moody", "Headache"];
+const $ = (id) => document.getElementById(id);
+const today = () => c.localISO(new Date());
+const asDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmt = (iso, opts) => asDate(iso).toLocaleDateString("en-US", opts);
+
+function load() {
+  try { const raw = localStorage.getItem(KEY); return raw ? c.parseBackup(raw) : c.emptyState(); }
+  catch { return c.emptyState(); }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); $("saveError").hidden = true; }
+  catch { $("saveError").hidden = false; }
+}
+function update(next) { state = next; save(); render(); }
+
+let state = c.settle(load(), today());
+let selected = today();
+let month = selected.slice(0, 7); // "YYYY-MM"
+save();
+
+const arc = document.querySelector(".arc"), C = 2 * Math.PI * 54;
+arc.style.strokeDasharray = C; arc.style.strokeDashoffset = C;
+
+function renderRing(t) {
+  const p = c.predict(state.days, t);
+  const day = $("day"), next = $("next"), nextDate = $("nextDate");
+  if (!p) {
+    day.textContent = "Hello"; day.className = "day hello"; $("of").textContent = "";
+    next.textContent = "Tap below when your period starts"; nextDate.textContent = "";
+    $("ring").setAttribute("aria-label", "No period logged yet");
+    arc.style.strokeDashoffset = C;
+    return null;
+  }
+  day.textContent = p.day; day.className = "day";
+  $("of").textContent = `of ${p.length} days`;
+  $("ring").setAttribute("aria-label", `Day ${p.day} of ${p.length}`);
+  next.textContent = p.late ? "A few days late" : p.daysUntil === 0 ? "Could start today" : `Next one in about ${p.daysUntil} day${p.daysUntil === 1 ? "" : "s"}`;
+  nextDate.textContent = p.late ? "Take care of yourself" : "around " + fmt(p.nextStart, { weekday: "short", month: "short", day: "numeric" });
+  requestAnimationFrame(() => arc.style.strokeDashoffset = C * (1 - Math.min(p.day / p.length, 1)));
+  return p;
+}
+
+function renderCalendar(t, p) {
+  const [y, m] = month.split("-").map(Number);
+  $("monthTitle").textContent = new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const offset = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const count = new Date(y, m, 0).getDate();
+  const html = ["M", "T", "W", "T", "F", "S", "S"].map((d) => `<div class="wd" aria-hidden="true">${d}</div>`);
+  for (let i = 0; i < offset; i++) html.push("<div></div>");
+  for (let d = 1; d <= count; d++) {
+    const iso = `${month}-${String(d).padStart(2, "0")}`;
+    const period = state.days.includes(iso);
+    const fertile = p && !p.late && iso >= p.fertileFrom && iso <= p.fertileTo;
+    const cls = [period && "period", fertile && "fertile", iso === t && "today", state.notes[iso] && "note",
+      iso > t && "future", iso === selected && "selected"].filter(Boolean).join(" ");
+    const label = fmt(iso, { month: "long", day: "numeric" }) + (period ? ", period" : "") + (fertile ? ", fertile estimate" : "") + (state.notes[iso] ? ", has note" : "");
+    html.push(`<button class="${cls}" data-d="${iso}" aria-label="${label}"${iso === selected ? ' aria-current="date"' : ""}>${d}</button>`);
+  }
+  $("cal").innerHTML = html.join("");
+}
+
+function renderNote(t) {
+  const n = state.notes[selected] || { moods: [], text: "" };
+  $("noteTitle").textContent = selected === t ? "How are you today?" : fmt(selected, { weekday: "long", month: "long", day: "numeric" });
+  const mark = $("markDay");
+  mark.hidden = selected > t;
+  mark.textContent = state.days.includes(selected) ? "Not a period day" : "Mark as period day";
+  $("chips").innerHTML = MOODS.map((mood) => `<button class="chip" aria-pressed="${n.moods.includes(mood)}">${mood}</button>`).join("");
+  if (document.activeElement !== $("text")) $("text").value = n.text;
+}
+
+function render() {
+  const t = today();
+  $("greeting").textContent = `${c.greeting(new Date().getHours())}, Rona`;
+  const p = renderRing(t);
+  const start = $("start");
+  start.textContent = state.open ? "My period ended today" : "My period started today";
+  start.classList.toggle("ending", !!state.open);
+  renderCalendar(t, p);
+  renderNote(t);
+}
+
+$("start").addEventListener("click", () => {
+  const t = today();
+  update(state.open ? c.endPeriod(state, t) : c.startPeriod(state, t));
+});
+$("cal").addEventListener("click", (e) => {
+  const d = e.target.closest("button")?.dataset.d;
+  if (d) { selected = d; render(); }
+});
+$("prevMonth").addEventListener("click", () => { month = shiftMonth(-1); render(); });
+$("nextMonth").addEventListener("click", () => { month = shiftMonth(1); render(); });
+function shiftMonth(n) {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+$("markDay").addEventListener("click", () => update(c.toggleDay(state, selected, today())));
+$("chips").addEventListener("click", (e) => {
+  const chip = e.target.closest(".chip"); if (!chip) return;
+  const n = state.notes[selected] || { moods: [], text: "" }, mood = chip.textContent;
+  const moods = n.moods.includes(mood) ? n.moods.filter((x) => x !== mood) : [...n.moods, mood];
+  update(c.setNote(state, selected, { moods, text: n.text }));
+});
+$("text").addEventListener("input", (e) => {
+  const n = state.notes[selected] || { moods: [], text: "" };
+  update(c.setNote(state, selected, { moods: n.moods, text: e.target.value }));
+});
+
+$("export").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+  a.download = `rona-cycle-${today()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("import").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  $("importError").textContent = "";
+  try {
+    const next = c.parseBackup(await file.text());
+    if (confirm("Replace everything on this phone with this backup?")) update(c.settle(next, today()));
+  } catch (err) { $("importError").textContent = `${err.message}. Nothing was changed.`; }
+});
+
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
+$("iosHint").hidden = !ios || state.hintSeen;
+$("hintOk").addEventListener("click", () => { $("iosHint").hidden = true; update({ ...state, hintSeen: true }); });
+
+render();
+</script>
+</body>
+</html>
