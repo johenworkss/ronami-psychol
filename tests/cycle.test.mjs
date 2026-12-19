@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as c from "../cycle.js";
+import { PHASES } from "../phases.js";
 
 test("localISO uses local date not UTC", () => {
   assert.equal(c.localISO(new Date(2026, 11, 19, 23, 59)), "2026-12-19");
@@ -126,4 +127,13 @@ test("pickFor is stable within a day and moves the next day", () => {
   assert.notEqual(c.pickFor(list, "2026-12-19"), c.pickFor(list, "2026-12-20"));
   assert.equal(c.pickFor(list, "2026-01-01"), "a");
   assert.ok(list.includes(c.pickFor(list, "2025-12-30"))); // before the epoch
+});
+test("every phase has full content", () => {
+  for (const k of ["period", "follicular", "ovulation", "luteal", "late"]) {
+    const p = PHASES[k];
+    assert.ok(p.label, k);
+    assert.ok(p.songs.length >= 6 && p.dishes.length >= 6 && p.notes.length >= 4, k);
+    for (const s of [...p.songs, ...p.dishes, ...p.notes]) assert.ok(typeof s === "string" && s.trim(), k);
+  }
+  assert.ok(PHASES.ovulation.songs.some((s) => s.startsWith("Making Love Out of Nothing at All")));
 });
