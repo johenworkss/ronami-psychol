@@ -32,6 +32,7 @@
          padding: max(28px, env(safe-area-inset-top)) 22px max(40px, env(safe-area-inset-bottom)); max-width: 440px; margin: 0 auto; }
   button { font: inherit; color: inherit; cursor: pointer; }
   button:focus-visible, textarea:focus-visible { outline: 3px solid var(--lavender); outline-offset: 2px; }
+  [tabindex="-1"]:focus { outline: none; }
 
   .notice { background: var(--card); border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-bottom: 18px; display: flex; gap: 10px; align-items: start; }
   .notice button { margin-left: auto; background: none; border: 0; color: var(--violet); font-size: 14px; }
@@ -84,7 +85,7 @@
   .chip { border: 1.5px solid var(--lavender); background: var(--paper); border-radius: 999px; padding: 7px 14px; font-size: 14px; }
   .chip[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: var(--on-violet); }
   textarea { width: 100%; margin-top: 12px; min-height: 70px; border: 1.5px solid var(--card); border-radius: 12px; padding: 10px 12px;
-             background: var(--field); font: 15px/1.4 var(--sans); color: var(--ink); resize: vertical; }
+             background: var(--field); font: 16px/1.4 var(--sans); color: var(--ink); resize: vertical; }
 
   .history { margin-top: 18px; }
   .history h2 { font: 500 20px var(--serif); }
@@ -117,7 +118,7 @@
   #dots.shake { animation: shake .3s; }
   @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
   #keypad { display: grid; grid-template-columns: repeat(3, 76px); gap: 16px 26px; }
-  #keypad button { width: 76px; height: 76px; border: 0; border-radius: 50%; background: var(--card); color: var(--violet-deep);
+  #keypad button { touch-action: manipulation; width: 76px; height: 76px; border: 0; border-radius: 50%; background: var(--card); color: var(--violet-deep);
                    font: 500 30px/1 var(--serif); transition: background .12s, color .12s; -webkit-tap-highlight-color: transparent; }
   #keypad button:active { background: var(--violet); color: var(--on-violet); }
   #keypad .text { background: none; color: var(--violet); font: 15px var(--sans); }
@@ -149,7 +150,7 @@
   <p class="notice" id="iosHint" hidden><span>Tip: tap Share, then Add to Home Screen, so your notes stay safe.</span><button id="hintOk">OK</button></p>
 
   <header>
-    <h1 id="greeting">Hello, Rona</h1>
+    <h1 id="greeting" tabindex="-1">Hello, Rona</h1>
     <p id="message">How are you, babes?</p>
   </header>
 
@@ -172,7 +173,7 @@
 
     <div class="day-note">
       <div class="day-note-head">
-        <h3 id="noteTitle"></h3>
+        <h3 id="noteTitle" tabindex="-1"></h3>
         <button class="link" id="markDay"></button>
       </div>
       <div class="chips" id="chips"></div>
@@ -204,6 +205,7 @@ const $ = (id) => document.getElementById(id);
 const today = () => c.localISO(new Date());
 const asDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
 const fmt = (iso, opts) => asDate(iso).toLocaleDateString("en-US", opts);
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 // "Jan 14–18", or "Nov 27 – Dec 1" across months.
 const range = (from, to) => from.slice(0, 7) === to.slice(0, 7)
   ? `${fmt(from, { month: "short", day: "numeric" })}–${fmt(to, { day: "numeric" })}`
@@ -225,6 +227,7 @@ function update(next) { state = next; save(); render(); }
 
 let state = c.settle(load(), today());
 let selected = today();
+let shownToday = selected; // the date the screen was last drawn for
 let month = selected.slice(0, 7); // "YYYY-MM"
 save();
 
@@ -244,8 +247,9 @@ function renderRing(t) {
   day.textContent = p.day; day.className = "day";
   $("of").textContent = `of ${p.length} days`;
   $("ring").setAttribute("aria-label", `Day ${p.day} of ${p.length}`);
-  next.textContent = p.late ? "A few days late" : p.daysUntil <= 0 ? "Could start any day now" : `Next one in about ${p.daysUntil} day${p.daysUntil === 1 ? "" : "s"}`;
-  nextDate.textContent = p.late ? "Take care of yourself" : "around " + range(p.nextFrom, p.nextTo);
+  // Only touched when the words change: it's a live region, and render runs on every keystroke.
+  setText(next, p.late ? "A few days late" : p.daysUntil <= 0 ? "Could start any day now" : `Next one in about ${p.daysUntil} day${p.daysUntil === 1 ? "" : "s"}`);
+  setText(nextDate, p.late ? "Take care of yourself" : "around " + range(p.nextFrom, p.nextTo));
   requestAnimationFrame(() => arc.style.strokeDashoffset = C * (1 - Math.min(p.day / p.length, 1)));
   return p;
 }
@@ -264,7 +268,7 @@ function renderCalendar(t, p) {
     const cls = [period && "period", fertile && "fertile", iso === t && "today", state.notes[iso] && "note",
       iso > t && "future", iso === selected && "selected"].filter(Boolean).join(" ");
     const label = fmt(iso, { month: "long", day: "numeric" }) + (period ? ", period" : "") + (fertile ? ", fertile estimate" : "") + (state.notes[iso] ? ", has note" : "");
-    html.push(`<button class="${cls}" data-d="${iso}" aria-label="${label}"${iso === selected ? ' aria-current="date"' : ""}>${d}</button>`);
+    html.push(`<button class="${cls}" data-d="${iso}" aria-label="${label}${iso === selected ? ", selected" : ""}"${iso === t ? ' aria-current="date"' : ""}>${d}</button>`);
   }
   $("cal").innerHTML = html.join("");
 }
@@ -275,8 +279,9 @@ function renderNote(t) {
   const mark = $("markDay");
   mark.hidden = selected > t;
   mark.textContent = state.days.includes(selected) ? "Not a period day" : "Mark as period day";
-  $("chips").innerHTML = MOODS.map((mood) => `<button class="chip" aria-pressed="${n.moods.includes(mood)}">${mood}</button>`).join("");
-  if (document.activeElement !== $("text")) $("text").value = n.text;
+  $("chips").innerHTML = MOODS.map((mood) => `<button class="chip" data-m="${mood}" aria-pressed="${n.moods.includes(mood)}">${mood}</button>`).join("");
+  // The box remembers which day its text belongs to, so typing always saves to that day.
+  if (document.activeElement !== $("text")) { $("text").value = n.text; $("text").dataset.d = selected; }
 }
 
 function renderHistory() {
@@ -309,8 +314,12 @@ function renderNotes() {
   }));
 }
 
+// Rebuilding the calendar, chips and notes list would drop VoiceOver's place: put focus back.
 function render() {
+  const a = document.activeElement, box = a?.closest?.("#cal, #chips, #notesList");
+  const key = box && (a.dataset.d ? `[data-d="${a.dataset.d}"]` : a.dataset.m ? `[data-m="${a.dataset.m}"]` : null);
   const t = today();
+  shownToday = t;
   $("greeting").textContent = `${c.greeting(new Date().getHours())}, Rona`;
   const p = renderRing(t);
   const start = $("start");
@@ -320,6 +329,7 @@ function render() {
   renderNote(t);
   renderHistory();
   renderNotes();
+  if (key) box.querySelector(key)?.focus({ preventScroll: true });
 }
 
 $("start").addEventListener("click", () => {
@@ -335,6 +345,7 @@ $("notesList").addEventListener("click", (e) => {
   const d = e.target.closest("button")?.dataset.d;
   if (!d) return;
   selected = d; month = d.slice(0, 7); render();
+  $("noteTitle").focus({ preventScroll: true });
   document.querySelector(".day-note").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
 });
 $("prevMonth").addEventListener("click", () => { month = shiftMonth(-1); render(); });
@@ -352,8 +363,8 @@ $("chips").addEventListener("click", (e) => {
   update(c.setNote(state, selected, { moods, text: n.text }));
 });
 $("text").addEventListener("input", (e) => {
-  const n = state.notes[selected] || { moods: [], text: "" };
-  update(c.setNote(state, selected, { moods: n.moods, text: e.target.value }));
+  const d = e.target.dataset.d || selected, n = state.notes[d] || { moods: [], text: "" };
+  update(c.setNote(state, d, { moods: n.moods, text: e.target.value }));
 });
 
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
@@ -364,11 +375,12 @@ $("hintOk").addEventListener("click", () => { $("iosHint").hidden = true; update
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   const t = today();
-  if (selected < t && month === selected.slice(0, 7)) { selected = t; month = t.slice(0, 7); }
+  // Only after midnight, and only if she was on "today": never jump away from a day she opened.
+  if (t !== shownToday && selected === shownToday) { selected = t; month = t.slice(0, 7); }
   update(c.settle(state, t));
 });
 
-// Passcode lock. Only a salted hash is stored, in its own key, so backups never carry it.
+// Passcode lock. Only a salted hash is stored, in its own key, apart from her data.
 const LOCK_KEY = "rona-lock-v1";
 const HINTS = { set: "Set a passcode", confirm: "Type it again", unlock: "Enter your passcode" };
 let lock = null;
@@ -401,6 +413,7 @@ let leaving = 0;
 function unlockApp() {
   const lk = $("lock"), app = $("app");
   app.hidden = false; app.inert = false; render();
+  $("greeting").focus({ preventScroll: true }); // focus was on a keypad button that's going away
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { lk.hidden = true; return; }
   app.classList.remove("entering"); void app.offsetWidth; app.classList.add("entering");
   lk.classList.add("leaving");
@@ -458,6 +471,7 @@ document.addEventListener("keydown", (e) => {
   if (/^[0-9]$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("del");
 });
 
+navigator.storage?.persist?.().catch(() => {}); // her only copy: ask the browser not to clear it
 render();
 showLock(lock ? "unlock" : "set");
 if (lock && c.waitLeft(lock, Date.now())) { $("lockHint").textContent = waitText(c.waitLeft(lock, Date.now())); watchWait(); }

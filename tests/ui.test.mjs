@@ -368,3 +368,56 @@ test("notes list hidden with no written notes, appears as she writes", async () 
   await page.fill("#text", "Hello");
   assert.equal(await page.isVisible("#notes"), true);
 });
+const visibility = (h) => page.evaluate((h) => {
+  Object.defineProperty(document, "hidden", { get: () => h, configurable: true });
+  document.dispatchEvent(new Event("visibilitychange"));
+}, h);
+test("coming back to the app never writes one day's note into another", async () => {
+  await page.addInitScript(() => localStorage.setItem("rona-cycle-v1", JSON.stringify({ v: 1, days: [], open: null, hintSeen: true,
+    notes: { "2026-12-19": { moods: [], text: "today words" }, "2026-12-03": { moods: [], text: "old day" } } })));
+  await open();
+  await page.click('#cal [data-d="2026-12-03"]');
+  await page.focus("#text");
+  await visibility(true); await visibility(false); // a quick app switch
+  assert.equal(await page.textContent("#noteTitle"), "Thursday, December 3");
+  await page.press("#text", "End"); await page.keyboard.type("!");
+  const notes = await page.evaluate(() => JSON.parse(localStorage.getItem("rona-cycle-v1")).notes);
+  assert.equal(notes["2026-12-19"].text, "today words");
+  assert.equal(notes["2026-12-03"].text, "old day!");
+});
+test("tapping a day or chip keeps focus on it", async () => {
+  await open();
+  await page.click('#cal [data-d="2026-12-10"]');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.d), "2026-12-10");
+  await page.click('.chip:text-is("Calm")');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Calm");
+});
+test("tapping a note moves focus to that day", async () => {
+  await page.addInitScript(() => localStorage.setItem("rona-cycle-v1", JSON.stringify({ v: 1, days: [], open: null, hintSeen: true,
+    notes: { "2026-12-03": { moods: [], text: "old day" } } })));
+  await open();
+  await page.click("#notesList button");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "noteTitle");
+});
+test("typing a note doesn't make the next-period line re-announce", async () => {
+  await open();
+  await page.click("#start");
+  await page.evaluate(() => { window.__m = 0; new MutationObserver((r) => (window.__m += r.length)).observe(document.querySelector(".next"), { subtree: true, childList: true, characterData: true }); });
+  await page.focus("#text"); await page.keyboard.type("abc");
+  assert.equal(await page.evaluate(() => window.__m), 0);
+});
+test("note box is 16px so iPhone doesn't zoom", async () => {
+  await open();
+  assert.equal(await page.$eval("#text", (e) => getComputedStyle(e).fontSize), "16px");
+});
+test("asks the browser to keep her data", async () => {
+  await page.addInitScript(() => { window.__persist = 0; Object.defineProperty(navigator, "storage", { value: { persist: async () => { window.__persist++; return true; } } }); });
+  await page.goto(url);
+  assert.equal(await page.evaluate(() => window.__persist), 1);
+});
+test("today is announced as today; focus lands on the greeting after unlocking", async () => {
+  await open();
+  assert.equal(await page.getAttribute('#cal [data-d="2026-12-19"]', "aria-current"), "date");
+  await page.waitForSelector("#lock", { state: "hidden" });
+  assert.equal(await page.evaluate(() => document.activeElement.id), "greeting");
+});

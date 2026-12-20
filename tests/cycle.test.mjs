@@ -196,3 +196,14 @@ test("notesList: written notes only, newest first", () => {
     { date: "2026-11-02", moods: ["Tired"], text: "Long day" },
   ]);
 });
+
+test("a forgotten day or two inside a period doesn't split it", () => {
+  const d = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-05", "2026-12-06"]; // Dec 4 not marked
+  assert.deepEqual(c.runs(d), [{ start: "2026-12-01", end: "2026-12-06" }]);
+  assert.deepEqual(c.starts([...d, "2026-12-29"]), ["2026-12-01", "2026-12-29"]);
+  assert.deepEqual(c.runs(["2026-12-01", "2026-12-05"]).length, 2); // 3 days apart: separate
+});
+test("a phone clock set backward never makes the wait longer than 30 seconds", () => {
+  const l = { v: 1, salt: "s", hash: "h", fails: 0, until: 10_000_000 };
+  assert.equal(c.waitLeft(l, 10_000_000 - 3_600_000), 30000);
+});

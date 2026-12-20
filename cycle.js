@@ -14,8 +14,9 @@ export function runs(days) {
   const out = [];
   for (const d of [...days].sort()) {
     const last = out.at(-1);
-    if (last && diffDays(last.end, d) === 1) last.end = d;
-    else if (!last || d !== last.end) out.push({ start: d, end: d });
+    // Up to 2 unmarked days inside a period (forgotten, or untapped by mistake) don't split it.
+    if (last && diffDays(last.end, d) <= 3) { if (d > last.end) last.end = d; }
+    else out.push({ start: d, end: d });
   }
   return out;
 }
@@ -173,4 +174,5 @@ export function parseLock(raw) {
 export const afterWrong = (l, now) =>
   l.fails + 1 >= 5 ? { ...l, fails: 0, until: now + 30000 } : { ...l, fails: l.fails + 1 };
 
-export const waitLeft = (l, now) => Math.max(0, l.until - now);
+// Capped at 30 s, so a phone clock set backward can't stretch the wait.
+export const waitLeft = (l, now) => Math.min(30000, Math.max(0, l.until - now));
