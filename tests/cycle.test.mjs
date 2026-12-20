@@ -93,7 +93,7 @@ test("parseBackup rejects junk and accepts a real backup", () => {
   assert.throws(() => c.parseBackup('{"v":1,"days":["yesterday"],"notes":{},"open":null}'), /Not a backup/);
   assert.throws(() => c.parseBackup("null"), /Not a backup/);
   const good = { v: 1, days: ["2026-12-06"], notes: {}, open: null, hintSeen: true };
-  assert.deepEqual(c.parseBackup(JSON.stringify(good)), good);
+  assert.deepEqual(c.parseBackup(JSON.stringify(good)), { ...good, chips: [] });
 });
 
 test("makeLock hashes with a salt and checkCode verifies", async () => {
@@ -206,4 +206,34 @@ test("a forgotten day or two inside a period doesn't split it", () => {
 test("a phone clock set backward never makes the wait longer than 30 seconds", () => {
   const l = { v: 1, salt: "s", hash: "h", fails: 0, until: 10_000_000 };
   assert.equal(c.waitLeft(l, 10_000_000 - 3_600_000), 30000);
+});
+
+test("her own chips: trimmed, no duplicates of any chip, at most 10, 20 characters", () => {
+  let s = c.addChip(c.emptyState(), "  Bloated ");
+  assert.deepEqual(s.chips, ["Bloated"]);
+  assert.equal(c.addChip(s, "bloated"), s);       // already there
+  assert.equal(c.addChip(s, "cramps"), s);        // same as a built-in chip
+  assert.equal(c.addChip(s, "   "), s);
+  assert.equal(c.addChip(s, "x".repeat(21)).chips.at(-1), "x".repeat(20));
+  for (let i = 0; i < 12; i++) s = c.addChip(s, `w${i}`);
+  assert.equal(s.chips.length, 10);
+  assert.deepEqual(c.removeChip(c.addChip(c.emptyState(), "Bloated"), "Bloated").chips, []);
+});
+test("flow is kept with the note and cleared on its own", () => {
+  let s = c.setNote(c.emptyState(), "2026-12-06", { flow: "heavy" });
+  assert.deepEqual(s.notes["2026-12-06"], { moods: [], text: "", flow: "heavy" });
+  s = c.setNote(s, "2026-12-06", { moods: [], text: "hi" });       // typing keeps flow
+  assert.equal(s.notes["2026-12-06"].flow, "heavy");
+  s = c.setNote(s, "2026-12-06", { text: "" });
+  s = c.setNote(s, "2026-12-06", { flow: null });
+  assert.equal(s.notes["2026-12-06"], undefined);                   // nothing left: removed
+});
+test("saved data with odd chips or flow still loads, dropping only the odd parts", () => {
+  const raw = JSON.stringify({ v: 1, days: ["2026-12-06"], open: null, chips: ["Ok", 5, "Ok"],
+    notes: { "2026-12-06": { moods: [], text: "", flow: "gushing" }, "2026-12-07": { moods: [], text: "x", flow: "light" } } });
+  const s = c.parseBackup(raw);
+  assert.deepEqual(s.chips, ["Ok"]);
+  assert.equal(s.notes["2026-12-06"].flow, undefined);
+  assert.equal(s.notes["2026-12-07"].flow, "light");
+  assert.deepEqual(c.parseBackup(JSON.stringify({ v: 1, days: [], open: null, notes: {}, chips: "nope" })).chips, []);
 });

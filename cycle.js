@@ -109,7 +109,17 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const clean = (days) => [...new Set(days)].sort();
 const span = (from, to) => Array.from({ length: diffDays(from, to) + 1 }, (_, i) => addDays(from, i));
 
-export const emptyState = () => ({ v: 1, days: [], open: null, notes: {}, hintSeen: false });
+export const MOODS = ["Happy", "Calm", "Tired", "Cramps", "Moody", "Headache"];
+export const FLOWS = ["light", "medium", "heavy"];
+
+export const emptyState = () => ({ v: 1, days: [], open: null, notes: {}, chips: [], hintSeen: false });
+
+// Her own chip words, next to the built-in ones.
+export function addChip(s, name) {
+  const t = name.trim().slice(0, 20), all = [...MOODS, ...s.chips].map((x) => x.toLowerCase());
+  return !t || s.chips.length >= 10 || all.includes(t.toLowerCase()) ? s : { ...s, chips: [...s.chips, t] };
+}
+export const removeChip = (s, name) => ({ ...s, chips: s.chips.filter((x) => x !== name) });
 
 export const startPeriod = (s, today) => ({ ...s, days: clean([...s.days, today]), open: today });
 
@@ -132,9 +142,12 @@ export function toggleDay(s, iso, today) {
   return { ...s, days };
 }
 
-export function setNote(s, iso, { moods, text }) {
-  const notes = { ...s.notes };
-  if (moods.length || text.trim()) notes[iso] = { moods: [...moods], text };
+// Changes part of a day's note (moods, text and/or flow), keeping the rest.
+export function setNote(s, iso, patch) {
+  const notes = { ...s.notes }, n = { moods: [], text: "", ...notes[iso], ...patch };
+  n.moods = [...n.moods];
+  if (!n.flow) delete n.flow;
+  if (n.moods.length || n.text.trim() || n.flow) notes[iso] = n;
   else delete notes[iso];
   return { ...s, notes };
 }
@@ -148,7 +161,10 @@ export function parseBackup(text) {
   if (x.open !== null && !(typeof x.open === "string" && ISO.test(x.open))) bad();
   for (const [k, n] of Object.entries(x.notes))
     if (!ISO.test(k) || !n || !Array.isArray(n.moods) || typeof n.text !== "string") bad();
-  return { v: 1, days: clean(x.days), open: x.open, notes: x.notes, hintSeen: !!x.hintSeen };
+  // Newer, optional fields: an odd value is dropped, never a reason to set her data aside.
+  for (const n of Object.values(x.notes)) if (n.flow !== undefined && !FLOWS.includes(n.flow)) delete n.flow;
+  const chips = Array.isArray(x.chips) ? [...new Set(x.chips.filter((c) => typeof c === "string" && c.trim()))].slice(0, 10) : [];
+  return { v: 1, days: clean(x.days), open: x.open, notes: x.notes, chips, hintSeen: !!x.hintSeen };
 }
 
 // Passcode lock. A privacy screen, not encryption: only a salted hash is stored.
