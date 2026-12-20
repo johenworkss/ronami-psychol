@@ -358,7 +358,7 @@ $("keypad").addEventListener("click", (e) => {
 });
 $("forgot").addEventListener("click", () => {
   if (!confirm("Forgot your passcode? This erases everything on this phone. You can restore a backup after.")) return;
-  try { localStorage.removeItem(KEY); localStorage.removeItem(LOCK_KEY); } catch {}
+  try { for (const k of [KEY, KEY + "-bad", LOCK_KEY]) localStorage.removeItem(k); } catch {}
   lock = null; state = c.emptyState(); selected = today(); month = selected.slice(0, 7);
   save(); render();
   showLock("set");
@@ -366,6 +366,8 @@ $("forgot").addEventListener("click", () => {
 // Leaving for more than a minute locks it again; quick app switches don't.
 let hiddenAt = null;
 document.addEventListener("visibilitychange", () => {
+  // Covered on leaving, so the iPhone app switcher snapshot doesn't show the tracker.
+  $("app").style.visibility = document.hidden && lock ? "hidden" : "";
   if (document.hidden) { hiddenAt = Date.now(); return; }
   if (lock && $("lock").hidden && hiddenAt !== null && Date.now() - hiddenAt > 60000) showLock("unlock");
   hiddenAt = null;

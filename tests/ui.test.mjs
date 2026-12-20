@@ -263,3 +263,22 @@ test("relocks after more than a minute away, not before", async () => {
   assert.equal(await page.textContent("#lockHint"), "Enter your passcode");
   assert.equal(await page.isHidden("#app"), true);
 });
+test("tracker is covered as soon as she leaves, for the app switcher", async () => {
+  await open();
+  const setHidden = (h) => page.evaluate((h) => {
+    Object.defineProperty(document, "hidden", { get: () => h, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, h);
+  await setHidden(true);
+  assert.equal(await page.isVisible("#greeting"), false);
+  await setHidden(false); // back within a minute: no code needed
+  assert.equal(await page.isVisible("#greeting"), true);
+});
+test("forgot also erases data that was set aside", async () => {
+  await page.addInitScript(() => localStorage.setItem("rona-cycle-v1-bad", "old"));
+  await page.goto(url);
+  page.once("dialog", (d) => d.accept());
+  await page.click("#forgot");
+  await hint(page, "Set a passcode");
+  assert.equal(await page.evaluate(() => localStorage.getItem("rona-cycle-v1-bad")), null);
+});
