@@ -98,6 +98,11 @@
   #keypad .text { background: none; color: var(--violet); font: 15px var(--sans); }
   #keypad .text:active { background: var(--card); color: var(--violet-deep); }
 
+  #lock.leaving { animation: lockOut .25s ease-out forwards; pointer-events: none; }
+  @keyframes lockOut { to { opacity: 0; transform: scale(1.04); } }
+  #app.entering { animation: appIn .5s .12s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes appIn { from { opacity: 0; transform: translateY(12px); } }
+
   @media (prefers-reduced-motion: reduce) { .ring .arc { transition: none; } #dots.shake { animation: none; } }
 </style>
 </head>
@@ -317,12 +322,22 @@ let mode = "unlock", entry = "", firstCode = "", busy = false;
 function drawDots() { [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i < entry.length)); }
 function shake() { const d = $("dots"); d.classList.remove("shake"); void d.offsetWidth; d.classList.add("shake"); }
 function showLock(m, hint = HINTS[m]) {
+  clearTimeout(leaving); $("lock").classList.remove("leaving");
   mode = m; entry = ""; drawDots();
   $("lockHint").textContent = hint;
   $("forgot").style.visibility = m === "unlock" ? "visible" : "hidden"; // keeps the keypad grid in place
   $("lock").hidden = false; $("app").hidden = true; $("app").inert = true;
 }
-function unlockApp() { $("lock").hidden = true; $("app").hidden = false; $("app").inert = false; render(); }
+// The lock fades away while the tracker rises in; instant with reduced motion.
+let leaving = 0;
+function unlockApp() {
+  const lk = $("lock"), app = $("app");
+  app.hidden = false; app.inert = false; render();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { lk.hidden = true; return; }
+  app.classList.remove("entering"); void app.offsetWidth; app.classList.add("entering");
+  lk.classList.add("leaving");
+  leaving = setTimeout(() => { lk.hidden = true; lk.classList.remove("leaving"); }, 250);
+}
 function saveLock(l) {
   lock = l;
   try { localStorage.setItem(LOCK_KEY, JSON.stringify(l)); } catch { $("saveError").hidden = false; }
@@ -343,7 +358,7 @@ async function submit(code) {
   shake(); showLock("unlock", c.waitLeft(lock, Date.now()) ? "Too many tries. Wait 30 seconds." : "Try again");
 }
 async function press(k) {
-  if (busy || $("lock").hidden) return;
+  if (busy || $("lock").hidden || $("lock").classList.contains("leaving")) return;
   const wait = mode === "unlock" ? c.waitLeft(lock, Date.now()) : 0; // stored, so a reload doesn't reset it
   if (wait) { entry = ""; drawDots(); $("lockHint").textContent = `Too many tries. Wait ${Math.ceil(wait / 1000)} seconds.`; return; }
   if (k === "del") { entry = entry.slice(0, -1); return drawDots(); }
@@ -369,7 +384,7 @@ document.addEventListener("visibilitychange", () => {
   // Covered on leaving, so the iPhone app switcher snapshot doesn't show the tracker.
   $("app").style.visibility = document.hidden && lock ? "hidden" : "";
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (lock && $("lock").hidden && hiddenAt !== null && Date.now() - hiddenAt > 60000) showLock("unlock");
+  if (lock && !$("app").hidden && hiddenAt !== null && Date.now() - hiddenAt > 60000) showLock("unlock");
   hiddenAt = null;
 });
 document.addEventListener("keydown", (e) => {

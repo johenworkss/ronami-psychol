@@ -282,3 +282,19 @@ test("forgot also erases data that was set aside", async () => {
   await hint(page, "Set a passcode");
   assert.equal(await page.evaluate(() => localStorage.getItem("rona-cycle-v1-bad")), null);
 });
+test("unlocking fades the lock screen away", async () => {
+  await page.goto(url);
+  await typeCode(page, "1234");
+  await page.waitForSelector("#lock.leaving");
+  assert.match(await page.getAttribute("#app", "class"), /entering/);
+  await page.waitForSelector("#lock", { state: "hidden" });
+  await page.click("#start"); // tracker usable once it's gone
+});
+test("no unlock animation with reduced motion", async () => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(url);
+  await typeCode(page, "1234");
+  await page.waitForSelector("#app", { state: "visible" });
+  assert.equal(await page.isHidden("#lock"), true);
+  assert.doesNotMatch(await page.getAttribute("#lock", "class") ?? "", /leaving/);
+});
