@@ -161,7 +161,7 @@ test("wrong code says try again, right code unlocks", async () => {
   await page.goto(url);
   assert.equal(await page.textContent("#lockHint"), "Enter your passcode");
   await typeCode(page, "9999");
-  await hint(page, "Try again");
+  await hint(page, "Try again (4 tries left)");
   assert.match(await page.getAttribute("#dots", "class"), /shake/);
   assert.equal(await page.isHidden("#app"), true);
   await typeCode(page, "1234");
@@ -312,4 +312,41 @@ test("no patterns list until there is one", async () => {
   await open();
   await page.click("#start");
   assert.equal(await page.isHidden("#patterns"), true);
+});
+test("each wrong try says how many are left", async () => {
+  await page.goto(url);
+  for (const left of ["4 tries left", "3 tries left", "2 tries left", "1 try left"]) {
+    await tryCode("9999");
+    await hint(page, `Try again (${left})`);
+  }
+});
+test("the wait shows on reload and clears itself when it ends", async () => {
+  await page.goto(url);
+  for (let i = 0; i < 5; i++) await tryCode("9999");
+  await page.reload();
+  assert.equal(await page.textContent("#lockHint"), "Too many tries. Wait 30 seconds.");
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 20, 0, 31));
+  await hint(page, "Enter your passcode");
+});
+test("dots say how many digits are entered", async () => {
+  await page.goto(url);
+  await typeCode(page, "12");
+  assert.equal(await page.getAttribute("#dots", "aria-label"), "2 of 4 digits entered");
+});
+test("relocking moves focus to the keypad", async () => {
+  await open();
+  await page.focus("#start");
+  await page.evaluate(() => {
+    const set = (h) => { Object.defineProperty(document, "hidden", { get: () => h, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); };
+    set(true);
+  });
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 20, 2, 0));
+  await page.evaluate(() => { Object.defineProperty(document, "hidden", { get: () => false, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+  assert.equal(await page.evaluate(() => document.getElementById("lock").contains(document.activeElement)), true);
+});
+test("ctrl or cmd with a digit is not typed into the passcode", async () => {
+  await page.goto(url);
+  await page.keyboard.press("Control+1");
+  await page.keyboard.press("Meta+2");
+  assert.equal(await page.locator("#dots i.on").count(), 0);
 });

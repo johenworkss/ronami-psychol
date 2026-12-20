@@ -127,7 +127,7 @@
   <section id="lock" aria-labelledby="lockTitle">
     <h1 id="lockTitle">Hello, Rona</h1>
     <p id="lockHint" role="status"></p>
-    <div id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div id="dots" role="img" aria-label="0 of 4 digits entered"><i></i><i></i><i></i><i></i></div>
     <div id="keypad">
       <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
       <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
@@ -337,7 +337,20 @@ let lock = null;
 try { lock = c.parseLock(localStorage.getItem(LOCK_KEY)); } catch {}
 let mode = "unlock", entry = "", firstCode = "", busy = false;
 
-function drawDots() { [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i < entry.length)); }
+function drawDots() {
+  [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i < entry.length));
+  $("dots").setAttribute("aria-label", `${entry.length} of 4 digits entered`);
+}
+// During the wait, check each second and put the normal hint back once it's over (text changes only then,
+// so screen readers aren't read a countdown).
+let waitTimer = 0;
+const waitText = (ms) => { const s = Math.ceil(ms / 1000); return `Too many tries. Wait ${s} second${s === 1 ? "" : "s"}.`; };
+function watchWait() {
+  clearTimeout(waitTimer);
+  if (mode !== "unlock" || !lock) return;
+  if (c.waitLeft(lock, Date.now())) { waitTimer = setTimeout(watchWait, 1000); return; }
+  if ($("lockHint").textContent.startsWith("Too many")) $("lockHint").textContent = HINTS.unlock;
+}
 function shake() { const d = $("dots"); d.classList.remove("shake"); void d.offsetWidth; d.classList.add("shake"); }
 function showLock(m, hint = HINTS[m]) {
   clearTimeout(leaving); $("lock").classList.remove("leaving");
@@ -372,12 +385,14 @@ async function submit(code) {
     return unlockApp();
   }
   saveLock(c.afterWrong(lock, Date.now()));
-  shake(); showLock("unlock", c.waitLeft(lock, Date.now()) ? "Too many tries. Wait 30 seconds." : "Try again");
+  const left = 5 - lock.fails; // a different text each time, so screen readers announce every wrong try
+  shake(); showLock("unlock", c.waitLeft(lock, Date.now()) ? "Too many tries. Wait 30 seconds." : `Try again (${left} ${left === 1 ? "try" : "tries"} left)`);
+  watchWait();
 }
 async function press(k) {
   if (busy || $("lock").hidden || $("lock").classList.contains("leaving")) return;
   const wait = mode === "unlock" ? c.waitLeft(lock, Date.now()) : 0; // stored, so a reload doesn't reset it
-  if (wait) { entry = ""; drawDots(); $("lockHint").textContent = `Too many tries. Wait ${Math.ceil(wait / 1000)} seconds.`; return; }
+  if (wait) { entry = ""; drawDots(); $("lockHint").textContent = waitText(wait); return; }
   if (k === "del") { entry = entry.slice(0, -1); return drawDots(); }
   entry += k; drawDots();
   if (entry.length < 4) return;
@@ -394,15 +409,20 @@ document.addEventListener("visibilitychange", () => {
   // Covered on leaving, so the iPhone app switcher snapshot doesn't show the tracker.
   $("app").style.visibility = document.hidden && lock ? "hidden" : "";
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (lock && !$("app").hidden && hiddenAt !== null && Date.now() - hiddenAt > 60000) showLock("unlock");
+  if (lock && !$("app").hidden && hiddenAt !== null && Date.now() - hiddenAt > 60000) {
+    showLock("unlock");
+    $("keypad").querySelector("button").focus({ preventScroll: true }); // focus was left inside the hidden tracker
+  }
   hiddenAt = null;
 });
 document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^[0-9]$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("del");
 });
 
 render();
 showLock(lock ? "unlock" : "set");
+if (lock && c.waitLeft(lock, Date.now())) { $("lockHint").textContent = waitText(c.waitLeft(lock, Date.now())); watchWait(); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
