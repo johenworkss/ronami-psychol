@@ -350,3 +350,21 @@ test("ctrl or cmd with a digit is not typed into the passcode", async () => {
   await page.keyboard.press("Meta+2");
   assert.equal(await page.locator("#dots i.on").count(), 0);
 });
+test("notes list shows written notes and opens the day when tapped", async () => {
+  await page.addInitScript(() => localStorage.setItem("rona-cycle-v1", JSON.stringify({ v: 1, days: ["2026-12-06"], open: null, hintSeen: true,
+    notes: { "2026-11-02": { moods: ["Tired"], text: "Long day" }, "2026-12-10": { moods: ["Calm", "Happy"], text: "<b>Great</b> walk" } } })));
+  await open();
+  const rows = await page.locator("#notesList li").allTextContents();
+  assert.deepEqual(rows.map((r) => r.replace(/\s+/g, " ").trim()),
+    ["Thu, Dec 10 Calm · Happy <b>Great</b> walk", "Mon, Nov 2 Tired Long day"]);
+  await page.click("#notesList li:nth-child(2) button");
+  assert.equal(await page.textContent("#noteTitle"), "Monday, November 2");
+  assert.equal(await page.inputValue("#text"), "Long day");
+  assert.equal(await page.textContent("#monthTitle"), "November 2026");
+});
+test("notes list hidden with no written notes, appears as she writes", async () => {
+  await open();
+  assert.equal(await page.isHidden("#notes"), true);
+  await page.fill("#text", "Hello");
+  assert.equal(await page.isVisible("#notes"), true);
+});

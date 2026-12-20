@@ -176,3 +176,23 @@ test("patterns say 'on day 1' when it's always the same day", () => {
     "2026-11-26": { moods: ["Cramps"], text: "" } } };
   assert.deepEqual(c.patterns(s), ["Cramps usually on day 1"]);
 });
+test("vague patterns are left out, and don't push out clear ones", () => {
+  const n = (m) => ({ moods: m, text: "" });
+  const s = { days: pat.days, notes: {
+    // Tired on scattered days (3, 12, 20, 25) in two cycles: too spread out to say anything
+    "2026-10-03": n(["Tired", "Cramps"]), "2026-10-12": n(["Tired"]), "2026-11-17": n(["Tired"]), "2026-11-22": n(["Tired"]),
+    "2026-10-01": n(["Cramps"]), "2026-10-29": n(["Cramps"]),
+  } };
+  assert.deepEqual(c.patterns(s), ["Cramps usually on days 1–3"]);
+});
+test("notesList: written notes only, newest first", () => {
+  const notes = {
+    "2026-11-02": { moods: ["Tired"], text: "Long day" },
+    "2026-12-01": { moods: ["Calm"], text: "  " },          // chips only: not listed
+    "2026-12-10": { moods: [], text: "Felt great\nafter the walk" },
+  };
+  assert.deepEqual(c.notesList(notes), [
+    { date: "2026-12-10", moods: [], text: "Felt great\nafter the walk" },
+    { date: "2026-11-02", moods: ["Tired"], text: "Long day" },
+  ]);
+});

@@ -46,7 +46,8 @@ export function history(days) {
 }
 
 // What her chips tend to line up with: a cycle day ("Cramps usually on days 1–2") or the days before
-// her next period ("Headache usually 2–3 days before your period"). Needs 3 times across 2 cycles.
+// her next period ("Headache usually 2–3 days before your period"). Needs 3 times across 2 cycles,
+// and the usual days must fit within 5 days: anything wider says nothing useful.
 export function patterns(s) {
   const st = starts(s.days), seen = {};
   for (const [iso, n] of Object.entries(s.notes)) {
@@ -60,17 +61,25 @@ export function patterns(s) {
   return Object.entries(seen)
     .filter(([, xs]) => xs.length >= 3 && new Set(xs.map((x) => x.cycle)).size >= 2)
     .sort((a, b) => b[1].length - a[1].length)
-    .slice(0, 3)
     .map(([m, xs]) => {
       const days = middle(xs.map((x) => x.day));
       if (xs.every((x) => x.before !== null)) {
         const before = middle(xs.map((x) => x.before));
         if (before[1] <= 7 && before[1] - before[0] <= days[1] - days[0])
-          return `${m} usually ${span(before)} day${before[1] === 1 ? "" : "s"} before your period`;
+          return { width: before[1] - before[0] + 1, text: `${m} usually ${span(before)} day${before[1] === 1 ? "" : "s"} before your period` };
       }
-      return `${m} usually on day${days[0] === days[1] ? "" : "s"} ${span(days)}`;
-    });
+      return { width: days[1] - days[0] + 1, text: `${m} usually on day${days[0] === days[1] ? "" : "s"} ${span(days)}` };
+    })
+    .filter((p) => p.width <= 5)
+    .slice(0, 3)
+    .map((p) => p.text);
 }
+
+// Days she wrote something on, newest first. Chips alone don't count as a note.
+export const notesList = (notes) => Object.entries(notes)
+  .filter(([, n]) => n.text.trim())
+  .sort(([a], [b]) => (a < b ? 1 : -1))
+  .map(([date, n]) => ({ date, moods: n.moods, text: n.text }));
 
 export function periodLength(days) {
   const r = runs(days);
