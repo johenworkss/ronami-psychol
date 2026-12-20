@@ -22,13 +22,9 @@ export function runs(days) {
 
 export const starts = (days) => runs(days).map((r) => r.start);
 
-export function cycleGaps(days) {
-  const s = starts(days);
-  return s.slice(1).map((d, i) => diffDays(s[i], d)).filter((g) => g >= 15 && g <= 60).slice(-6);
-}
-
 export function cycleLength(days) {
-  const gaps = cycleGaps(days);
+  const s = starts(days);
+  const gaps = s.slice(1).map((d, i) => diffDays(s[i], d)).filter((g) => g >= 15 && g <= 60).slice(-6);
   return gaps.length ? avg(gaps) : 28;
 }
 
@@ -47,23 +43,6 @@ export function predict(days, today) {
     fertileFrom: addDays(ovulation, -5), fertileTo: ovulation };
 }
 
-export function phase(s, today) {
-  const p = predict(s.days, today);
-  if (!p) return null;
-  const ov = p.fertileTo;
-  const name = s.open || s.days.includes(today) ? "period"
-    : p.late ? "late"
-    : today >= addDays(ov, -1) && today <= addDays(ov, 1) ? "ovulation"
-    : today > addDays(ov, 1) ? "luteal" : "follicular";
-  return { name, day: p.day, cycles: cycleGaps(s.days).length, length: p.length };
-}
-
-// Same pick all day, the next item tomorrow.
-export const pickFor = (list, today) => {
-  const n = list.length;
-  return list[((diffDays("2026-01-01", today) % n) + n) % n];
-};
-
 export const greeting = (hour) =>
   hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening";
 
@@ -72,13 +51,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const clean = (days) => [...new Set(days)].sort();
 const span = (from, to) => Array.from({ length: diffDays(from, to) + 1 }, (_, i) => addDays(from, i));
 
-export const emptyState = () => ({ v: 1, days: [], open: null, notes: {}, recipes: [], hintSeen: false });
-
-export function addRecipe(s, text) {
-  const t = text.trim();
-  return t ? { ...s, recipes: [...s.recipes, t] } : s;
-}
-export const removeRecipe = (s, i) => ({ ...s, recipes: s.recipes.filter((_, j) => j !== i) });
+export const emptyState = () => ({ v: 1, days: [], open: null, notes: {}, hintSeen: false });
 
 export const startPeriod = (s, today) => ({ ...s, days: clean([...s.days, today]), open: today });
 
@@ -117,7 +90,5 @@ export function parseBackup(text) {
   if (x.open !== null && !(typeof x.open === "string" && ISO.test(x.open))) bad();
   for (const [k, n] of Object.entries(x.notes))
     if (!ISO.test(k) || !n || !Array.isArray(n.moods) || typeof n.text !== "string") bad();
-  const recipes = x.recipes ?? []; // older saves have no recipes
-  if (!Array.isArray(recipes) || !recipes.every((r) => typeof r === "string")) bad();
-  return { v: 1, days: clean(x.days), open: x.open, notes: x.notes, recipes, hintSeen: !!x.hintSeen };
+  return { v: 1, days: clean(x.days), open: x.open, notes: x.notes, hintSeen: !!x.hintSeen };
 }
