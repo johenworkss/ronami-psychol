@@ -151,3 +151,28 @@ test("not late until past the end of the range", () => {
   assert.equal(c.predict(["2026-11-01"], "2026-12-01").late, false);
   assert.equal(c.predict(["2026-11-01"], "2026-12-02").late, true);
 });
+
+const pat = {
+  days: ["2026-10-01", "2026-10-02", "2026-10-03", "2026-10-29", "2026-10-30", "2026-10-31", "2026-11-26", "2026-11-27"],
+  notes: {
+    "2026-10-01": { moods: ["Cramps"], text: "" }, "2026-10-02": { moods: ["Cramps"], text: "" },
+    "2026-10-29": { moods: ["Cramps"], text: "" }, "2026-10-30": { moods: ["Cramps"], text: "" },
+    "2026-11-26": { moods: ["Cramps", "Tired"], text: "" },
+    "2026-10-26": { moods: ["Headache"], text: "" }, "2026-10-27": { moods: ["Headache"], text: "" },
+    "2026-11-23": { moods: ["Headache"], text: "" }, "2026-11-24": { moods: ["Headache"], text: "" },
+  },
+};
+test("patterns name the usual cycle days, or days before her period", () => {
+  assert.deepEqual(c.patterns(pat), ["Cramps usually on days 1–2", "Headache usually 2–3 days before your period"]);
+});
+test("patterns need 3 times across 2 cycles", () => {
+  const once = { ...pat, notes: { "2026-10-01": { moods: ["Tired"], text: "" }, "2026-10-02": { moods: ["Tired"], text: "" },
+    "2026-10-03": { moods: ["Tired"], text: "" } } }; // 3 times, one cycle
+  assert.deepEqual(c.patterns(once), []);
+  assert.deepEqual(c.patterns({ days: [], notes: pat.notes }), []);
+});
+test("patterns say 'on day 1' when it's always the same day", () => {
+  const s = { days: pat.days, notes: { "2026-10-01": { moods: ["Cramps"], text: "" }, "2026-10-29": { moods: ["Cramps"], text: "" },
+    "2026-11-26": { moods: ["Cramps"], text: "" } } };
+  assert.deepEqual(c.patterns(s), ["Cramps usually on day 1"]);
+});

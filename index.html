@@ -89,6 +89,8 @@
   .history { margin-top: 18px; }
   .history h2 { font: 500 20px var(--serif); }
   #historyStats { font-size: 14px; color: var(--ink-soft); margin: 4px 0 8px; }
+  #patterns { list-style: none; padding: 0; margin: 0 0 10px; }
+  #patterns li { font: italic 16px/1.4 var(--serif); color: var(--violet-deep); padding: 2px 0; }
   #historyList { list-style: none; padding: 0; }
   #historyList li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--paper); font-size: 15px; }
   #historyList .when { font-family: var(--serif); font-size: 16px; }
@@ -173,6 +175,7 @@
   <section class="card history" id="history" hidden>
     <h2>Your cycles</h2>
     <p id="historyStats"></p>
+    <ul id="patterns" hidden></ul>
     <ol id="historyList"></ol>
   </section>
 
@@ -266,6 +269,9 @@ function renderNote(t) {
 function renderHistory() {
   const h = c.history(state.days);
   $("history").hidden = !h.cycles.length;
+  const ps = c.patterns(state);
+  $("patterns").hidden = !ps.length;
+  $("patterns").replaceChildren(...ps.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   $("historyStats").textContent = h.average
     ? `Average ${h.average} days · shortest ${h.shortest} · longest ${h.longest}`
     : "Log your next period to see your average.";

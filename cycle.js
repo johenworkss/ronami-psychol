@@ -45,6 +45,33 @@ export function history(days) {
     : { cycles, average: null, shortest: null, longest: null };
 }
 
+// What her chips tend to line up with: a cycle day ("Cramps usually on days 1–2") or the days before
+// her next period ("Headache usually 2–3 days before your period"). Needs 3 times across 2 cycles.
+export function patterns(s) {
+  const st = starts(s.days), seen = {};
+  for (const [iso, n] of Object.entries(s.notes)) {
+    const i = st.findLastIndex((d) => d <= iso);
+    if (i < 0 || diffDays(st[i], iso) >= 60) continue;
+    for (const m of n.moods)
+      (seen[m] ??= []).push({ cycle: i, day: diffDays(st[i], iso) + 1, before: st[i + 1] ? diffDays(iso, st[i + 1]) : null });
+  }
+  const middle = (xs) => { const v = [...xs].sort((a, b) => a - b), k = v.length - 1; return [v[Math.floor(k * .25)], v[Math.ceil(k * .75)]]; };
+  const span = ([lo, hi]) => (lo === hi ? `${lo}` : `${lo}–${hi}`);
+  return Object.entries(seen)
+    .filter(([, xs]) => xs.length >= 3 && new Set(xs.map((x) => x.cycle)).size >= 2)
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 3)
+    .map(([m, xs]) => {
+      const days = middle(xs.map((x) => x.day));
+      if (xs.every((x) => x.before !== null)) {
+        const before = middle(xs.map((x) => x.before));
+        if (before[1] <= 7 && before[1] - before[0] <= days[1] - days[0])
+          return `${m} usually ${span(before)} day${before[1] === 1 ? "" : "s"} before your period`;
+      }
+      return `${m} usually on day${days[0] === days[1] ? "" : "s"} ${span(days)}`;
+    });
+}
+
 export function periodLength(days) {
   const r = runs(days);
   return r.length ? avg(r.map((x) => diffDays(x.start, x.end) + 1)) : 5;

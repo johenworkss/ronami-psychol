@@ -298,3 +298,18 @@ test("inside the range it could start any day", async () => {
   assert.equal(await page.textContent("#next"), "Could start any day now");
   assert.equal(await page.textContent("#nextDate"), "around Nov 27 – Dec 1");
 });
+test("patterns show in the cycles card", async () => {
+  await page.addInitScript(() => {
+    const n = (m) => ({ moods: [m], text: "" });
+    localStorage.setItem("rona-cycle-v1", JSON.stringify({ v: 1, open: null, hintSeen: true,
+      days: ["2026-10-01", "2026-10-02", "2026-10-29", "2026-10-30", "2026-11-26", "2026-11-27"],
+      notes: { "2026-10-01": n("Cramps"), "2026-10-29": n("Cramps"), "2026-11-26": n("Cramps") } }));
+  });
+  await open();
+  assert.deepEqual(await page.locator("#patterns li").allTextContents(), ["Cramps usually on day 1"]);
+});
+test("no patterns list until there is one", async () => {
+  await open();
+  await page.click("#start");
+  assert.equal(await page.isHidden("#patterns"), true);
+});
