@@ -270,3 +270,19 @@ test("cycle history hidden with nothing logged, hint with one period", async () 
   assert.equal(await page.isVisible("#history"), true);
   assert.equal(await page.textContent("#historyStats"), "Log your next period to see your average.");
 });
+test("dark mode follows the phone", async () => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await open();
+  const css = (sel, prop) => page.$eval(sel, (e, p) => getComputedStyle(e)[p], prop);
+  assert.equal(await css("body", "backgroundColor"), "rgb(30, 22, 40)");
+  assert.equal(await css("#greeting", "color"), "rgb(243, 236, 224)");
+  assert.equal(await css("#start", "color"), "rgb(30, 22, 40)"); // dark text on light violet
+  assert.equal(await css("#text", "backgroundColor"), "rgb(37, 28, 49)");
+  assert.equal(await page.$eval('meta[name="theme-color"][media*="dark"]', (m) => m.content), "#1E1628");
+});
+test("light mode unchanged", async () => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await open();
+  assert.equal(await page.$eval("body", (e) => getComputedStyle(e).backgroundColor), "rgb(251, 247, 238)");
+  assert.equal(await page.$eval("#start", (e) => getComputedStyle(e).color), "rgb(255, 255, 255)");
+});

@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FBF7EE">
+<meta name="theme-color" content="#FBF7EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1E1628" media="(prefers-color-scheme: dark)">
 <title>For Rona</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -15,8 +16,15 @@
   :root {
     --paper: #FBF7EE; --card: #F2EBDD; --ink: #2E1F3D; --ink-soft: #6E6178;
     --violet: #6B3FA0; --violet-deep: #4B2A75; --lavender: #C9B5E6;
+    --on-violet: #fff; --field: #fff;
+    color-scheme: light dark;
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  /* Evenings: deep plum, warm ivory text, a lighter violet so it reads on dark. */
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #1E1628; --card: #2B2138; --ink: #F3ECE0; --ink-soft: #B3A6BE;
+            --violet: #A784D6; --violet-deep: #D4C2EE; --lavender: #6E55A0; --on-violet: #1E1628; --field: #251C31; }
   }
   * { box-sizing: border-box; margin: 0; }
   [hidden] { display: none !important; }
@@ -45,7 +53,7 @@
   .next small { display: block; font: 13px var(--sans); color: var(--ink-soft); margin-top: 2px; min-height: 1.4em; }
 
   .primary { display: block; width: 100%; margin: 26px 0 30px; padding: 17px; border: 0; border-radius: 14px;
-             background: var(--violet); color: #fff; font-weight: 600; font-size: 17px; }
+             background: var(--violet); color: var(--on-violet); font-weight: 600; font-size: 17px; }
   .primary:active { background: var(--violet-deep); }
   .primary.ending { background: var(--card); color: var(--violet-deep); box-shadow: inset 0 0 0 1.5px var(--lavender); }
 
@@ -61,12 +69,12 @@
   .cal .wd { font-size: 11px; color: var(--ink-soft); padding-bottom: 4px; }
   .cal button { aspect-ratio: 1; border: 0; background: none; font-size: 15px; border-radius: 50%; position: relative; }
   .cal button.future { color: var(--ink-soft); }
-  .cal button.period { background: var(--violet); color: #fff; }
+  .cal button.period { background: var(--violet); color: var(--on-violet); }
   .cal button.fertile { box-shadow: inset 0 0 0 2px var(--lavender); }
   .cal button.selected { outline: 2px solid var(--violet-deep); outline-offset: -1px; }
   .cal button.today::after { content: ""; position: absolute; left: 32%; right: 32%; bottom: 5px; height: 2px; background: currentColor; border-radius: 1px; }
   .cal button.note::before { content: ""; position: absolute; top: 5px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--violet-deep); }
-  .cal button.period.note::before { background: #fff; }
+  .cal button.period.note::before { background: var(--on-violet); }
 
   .day-note { margin-top: 16px; }
   .day-note-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
@@ -74,9 +82,9 @@
   .link { background: none; border: 0; color: var(--violet); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { border: 1.5px solid var(--lavender); background: var(--paper); border-radius: 999px; padding: 7px 14px; font-size: 14px; }
-  .chip[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: #fff; }
+  .chip[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: var(--on-violet); }
   textarea { width: 100%; margin-top: 12px; min-height: 70px; border: 1.5px solid var(--card); border-radius: 12px; padding: 10px 12px;
-             background: #fff; font: 15px/1.4 var(--sans); color: var(--ink); resize: vertical; }
+             background: var(--field); font: 15px/1.4 var(--sans); color: var(--ink); resize: vertical; }
 
   .history { margin-top: 18px; }
   .history h2 { font: 500 20px var(--serif); }
@@ -101,7 +109,7 @@
   #keypad { display: grid; grid-template-columns: repeat(3, 76px); gap: 16px 26px; }
   #keypad button { width: 76px; height: 76px; border: 0; border-radius: 50%; background: var(--card); color: var(--violet-deep);
                    font: 500 30px/1 var(--serif); transition: background .12s, color .12s; -webkit-tap-highlight-color: transparent; }
-  #keypad button:active { background: var(--violet); color: #fff; }
+  #keypad button:active { background: var(--violet); color: var(--on-violet); }
   #keypad .text { background: none; color: var(--violet); font: 15px var(--sans); }
   #keypad .text:active { background: var(--card); color: var(--violet-deep); }
 

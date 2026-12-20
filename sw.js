@@ -1,6 +1,6 @@
 // Offline support: answer from cache at once, refresh the cache in the background
 // so a new deploy shows up on the next open.
-const CACHE = "rona-v5";
+const CACHE = "rona-v6";
 const FILES = ["./", "./index.html", "./cycle.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
