@@ -90,6 +90,14 @@
   .history h2 { font: 500 20px var(--serif); }
   #historyStats { font-size: 14px; color: var(--ink-soft); margin: 4px 0 8px; }
   #patterns { list-style: none; padding: 0; margin: 0 0 10px; }
+  .notes { margin-top: 18px; }
+  .notes h2 { font: 500 20px var(--serif); margin-bottom: 4px; }
+  #notesList { list-style: none; padding: 0; }
+  #notesList li + li { border-top: 1px solid var(--paper); }
+  #notesList button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 12px 0; border-radius: 8px; }
+  #notesList .when { display: block; font: 16px var(--serif); }
+  #notesList .moods { display: block; font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
+  #notesList .say { display: block; margin-top: 4px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
   #patterns li { font: italic 16px/1.4 var(--serif); color: var(--violet-deep); padding: 2px 0; }
   #historyList { list-style: none; padding: 0; }
   #historyList li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--paper); font-size: 15px; }
@@ -177,6 +185,11 @@
     <p id="historyStats"></p>
     <ul id="patterns" hidden></ul>
     <ol id="historyList"></ol>
+  </section>
+
+  <section class="card notes" id="notes" hidden>
+    <h2>Your notes</h2>
+    <ul id="notesList"></ul>
   </section>
 
   <p class="fine">Fertile days are a rough estimate. Not for birth control.<br>Everything stays on this phone.</p>
@@ -279,6 +292,23 @@ function renderHistory() {
     `<span class="len">${x.length ? `${x.length} days` : '<b class="now">now</b>'} · period ${x.period} day${x.period === 1 ? "" : "s"}</span></li>`).join("");
 }
 
+// Her own words: built with textContent, never as HTML.
+// shortcut: lists every note; add paging if it ever gets long enough to slow the page.
+function renderNotes() {
+  const list = c.notesList(state.notes);
+  $("notes").hidden = !list.length;
+  $("notesList").replaceChildren(...list.map((n) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.dataset.d = n.date;
+    const part = (cls, text) => Object.assign(document.createElement("span"), { className: cls, textContent: text });
+    b.append(part("when", fmt(n.date, { weekday: "short", month: "short", day: "numeric" })), " ");
+    if (n.moods.length) b.append(part("moods", n.moods.join(" · ")), " ");
+    b.append(part("say", n.text));
+    li.append(b);
+    return li;
+  }));
+}
+
 function render() {
   const t = today();
   $("greeting").textContent = `${c.greeting(new Date().getHours())}, Rona`;
@@ -289,6 +319,7 @@ function render() {
   renderCalendar(t, p);
   renderNote(t);
   renderHistory();
+  renderNotes();
 }
 
 $("start").addEventListener("click", () => {
@@ -298,6 +329,13 @@ $("start").addEventListener("click", () => {
 $("cal").addEventListener("click", (e) => {
   const d = e.target.closest("button")?.dataset.d;
   if (d) { selected = d; render(); }
+});
+// Tapping a note opens that day in the calendar.
+$("notesList").addEventListener("click", (e) => {
+  const d = e.target.closest("button")?.dataset.d;
+  if (!d) return;
+  selected = d; month = d.slice(0, 7); render();
+  document.querySelector(".day-note").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
 });
 $("prevMonth").addEventListener("click", () => { month = shiftMonth(-1); render(); });
 $("nextMonth").addEventListener("click", () => { month = shiftMonth(1); render(); });
