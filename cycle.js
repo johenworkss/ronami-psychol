@@ -92,3 +92,28 @@ export function parseBackup(text) {
     if (!ISO.test(k) || !n || !Array.isArray(n.moods) || typeof n.text !== "string") bad();
   return { v: 1, days: clean(x.days), open: x.open, notes: x.notes, hintSeen: !!x.hintSeen };
 }
+
+// Passcode lock. A privacy screen, not encryption: only a salted hash is stored.
+const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const hashCode = async (salt, code) =>
+  hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${salt}:${code}`)));
+
+export async function makeLock(code) {
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+  return { v: 1, salt, hash: await hashCode(salt, code), fails: 0, until: 0 };
+}
+
+export const checkCode = async (lock, code) => (await hashCode(lock.salt, code)) === lock.hash;
+
+export function parseLock(raw) {
+  try {
+    const l = JSON.parse(raw);
+    return l && l.v === 1 && typeof l.salt === "string" && typeof l.hash === "string"
+      && Number.isFinite(l.fails) && Number.isFinite(l.until) ? l : null;
+  } catch { return null; }
+}
+
+export const afterWrong = (l, now) =>
+  l.fails + 1 >= 5 ? { ...l, fails: 0, until: now + 30000 } : { ...l, fails: l.fails + 1 };
+
+export const waitLeft = (l, now) => Math.max(0, l.until - now);
