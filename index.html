@@ -74,7 +74,7 @@
   .cal button.fertile { box-shadow: inset 0 0 0 2px var(--lavender); }
   .cal button.selected { outline: 2px solid var(--violet-deep); outline-offset: -1px; }
   .cal button.today::after { content: ""; position: absolute; left: 32%; right: 32%; bottom: 5px; height: 2px; background: currentColor; border-radius: 1px; }
-  .cal button.note::before { content: ""; position: absolute; top: 5px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--violet-deep); }
+  .cal button.note::before { content: ""; position: absolute; bottom: 6px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--violet-deep); }
   .cal button.period.note::before { background: var(--on-violet); }
 
   .day-note { margin-top: 16px; }
@@ -84,6 +84,16 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { border: 1.5px solid var(--lavender); background: var(--paper); border-radius: 999px; padding: 7px 14px; font-size: 14px; }
   .chip[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: var(--on-violet); }
+  .chip.add { border-style: dashed; color: var(--violet); }
+  .chip.mine.editing::after { content: " ×"; }
+  #chipInput { border: 1.5px solid var(--lavender); background: var(--field); color: var(--ink); border-radius: 999px; padding: 7px 14px; font: 16px var(--sans); width: 9em; }
+  .chips-foot { margin-top: 6px; text-align: right; }
+  #flow { display: flex; gap: 8px; margin-bottom: 10px; }
+  #flow button { flex: 1; border: 1.5px solid var(--lavender); background: var(--paper); border-radius: 12px; padding: 8px 0; font-size: 14px; }
+  #flow button[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: var(--on-violet); }
+  .cal .fl { position: absolute; top: 6px; left: 0; right: 0; display: flex; justify-content: center; gap: 2px; }
+  .cal .fl i { width: 4px; height: 4px; border-radius: 50%; background: var(--on-violet); }
+  .settings { text-align: center; margin-top: 22px; }
   textarea { width: 100%; margin-top: 12px; min-height: 70px; border: 1.5px solid var(--card); border-radius: 12px; padding: 10px 12px;
              background: var(--field); font: 16px/1.4 var(--sans); color: var(--ink); resize: vertical; }
 
@@ -141,7 +151,7 @@
       <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
       <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
       <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
-      <span aria-hidden="true"></span><button data-k="0">0</button><button class="text" id="del" aria-label="Delete">⌫</button>
+      <button class="text" id="cancel">Cancel</button><button data-k="0">0</button><button class="text" id="del" aria-label="Delete">⌫</button>
     </div>
   </section>
 
@@ -176,7 +186,11 @@
         <h3 id="noteTitle" tabindex="-1"></h3>
         <button class="link" id="markDay"></button>
       </div>
+      <div id="flow" role="group" aria-label="Flow" hidden>
+        <button data-f="light" aria-pressed="false">Light</button><button data-f="medium" aria-pressed="false">Medium</button><button data-f="heavy" aria-pressed="false">Heavy</button>
+      </div>
       <div class="chips" id="chips"></div>
+      <div class="chips-foot"><button class="link" id="editChips" hidden>Edit</button></div>
       <textarea id="text" placeholder="A note for yourself…" aria-label="Note"></textarea>
     </div>
   </section>
@@ -193,6 +207,7 @@
     <ul id="notesList"></ul>
   </section>
 
+  <div class="settings"><button class="link" id="changeCode">Change passcode</button></div>
   <p class="fine">Fertile days are a rough estimate. Not for birth control.<br>Everything stays on this phone.</p>
   </div>
 
@@ -200,7 +215,6 @@
 import * as c from "./cycle.js";
 
 const KEY = "rona-cycle-v1";
-const MOODS = ["Happy", "Calm", "Tired", "Cramps", "Moody", "Headache"];
 const $ = (id) => document.getElementById(id);
 const today = () => c.localISO(new Date());
 const asDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -263,12 +277,15 @@ function renderCalendar(t, p) {
   for (let i = 0; i < offset; i++) html.push("<div></div>");
   for (let d = 1; d <= count; d++) {
     const iso = `${month}-${String(d).padStart(2, "0")}`;
-    const period = state.days.includes(iso);
+    const period = state.days.includes(iso), nt = state.notes[iso];
+    const hasNote = !!nt && (nt.moods.length > 0 || !!nt.text.trim()); // flow alone isn't a note
     const fertile = p && !p.late && iso >= p.fertileFrom && iso <= p.fertileTo;
-    const cls = [period && "period", fertile && "fertile", iso === t && "today", state.notes[iso] && "note",
+    const cls = [period && "period", fertile && "fertile", iso === t && "today", hasNote && "note",
       iso > t && "future", iso === selected && "selected"].filter(Boolean).join(" ");
-    const label = fmt(iso, { month: "long", day: "numeric" }) + (period ? ", period" : "") + (fertile ? ", fertile estimate" : "") + (state.notes[iso] ? ", has note" : "");
-    html.push(`<button class="${cls}" data-d="${iso}" aria-label="${label}${iso === selected ? ", selected" : ""}"${iso === t ? ' aria-current="date"' : ""}>${d}</button>`);
+    const flow = period && state.notes[iso]?.flow;
+    const dots = flow ? `<span class="fl" aria-hidden="true">${"<i></i>".repeat(c.FLOWS.indexOf(flow) + 1)}</span>` : "";
+    const label = fmt(iso, { month: "long", day: "numeric" }) + (period ? ", period" : "") + (flow ? `, ${flow} flow` : "") + (fertile ? ", fertile estimate" : "") + (hasNote ? ", has note" : "");
+    html.push(`<button class="${cls}" data-d="${iso}" aria-label="${label}${iso === selected ? ", selected" : ""}"${iso === t ? ' aria-current="date"' : ""}>${dots}${d}</button>`);
   }
   $("cal").innerHTML = html.join("");
 }
@@ -279,7 +296,22 @@ function renderNote(t) {
   const mark = $("markDay");
   mark.hidden = selected > t;
   mark.textContent = state.days.includes(selected) ? "Not a period day" : "Mark as period day";
-  $("chips").innerHTML = MOODS.map((mood) => `<button class="chip" data-m="${mood}" aria-pressed="${n.moods.includes(mood)}">${mood}</button>`).join("");
+  const period = state.days.includes(selected);
+  $("flow").hidden = !period;
+  for (const b of $("flow").children) b.setAttribute("aria-pressed", String(b.dataset.f === n.flow));
+  const chip = (m, mine) => {
+    const b = Object.assign(document.createElement("button"), { className: "chip" + (mine ? " mine" : "") + (mine && editingChips ? " editing" : ""), textContent: m });
+    b.dataset.m = m;
+    if (mine && editingChips) b.setAttribute("aria-label", `Remove ${m}`); else b.setAttribute("aria-pressed", String(n.moods.includes(m)));
+    return b;
+  };
+  const extra = addingChip
+    ? Object.assign(document.createElement("input"), { id: "chipInput", maxLength: 20, placeholder: "New word", ariaLabel: "New chip" })
+    : Object.assign(document.createElement("button"), { id: "addChip", className: "chip add", textContent: "+ Add" });
+  if (state.chips.length >= 10 && !addingChip) extra.hidden = true;
+  $("chips").replaceChildren(...c.MOODS.map((m) => chip(m, false)), ...state.chips.map((m) => chip(m, true)), extra);
+  $("editChips").hidden = !state.chips.length;
+  $("editChips").textContent = editingChips ? "Done" : "Edit";
   // The box remembers which day its text belongs to, so typing always saves to that day.
   if (document.activeElement !== $("text")) { $("text").value = n.text; $("text").dataset.d = selected; }
 }
@@ -317,7 +349,7 @@ function renderNotes() {
 // Rebuilding the calendar, chips and notes list would drop VoiceOver's place: put focus back.
 function render() {
   const a = document.activeElement, box = a?.closest?.("#cal, #chips, #notesList");
-  const key = box && (a.dataset.d ? `[data-d="${a.dataset.d}"]` : a.dataset.m ? `[data-m="${a.dataset.m}"]` : null);
+  const key = box && (a.dataset.d ? `[data-d="${a.dataset.d}"]` : a.dataset.m ? `[data-m="${CSS.escape(a.dataset.m)}"]` : null);
   const t = today();
   shownToday = t;
   $("greeting").textContent = `${c.greeting(new Date().getHours())}, Rona`;
@@ -356,15 +388,40 @@ function shiftMonth(n) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 $("markDay").addEventListener("click", () => update(c.toggleDay(state, selected, today())));
+let editingChips = false, addingChip = false;
 $("chips").addEventListener("click", (e) => {
-  const chip = e.target.closest(".chip"); if (!chip) return;
-  const n = state.notes[selected] || { moods: [], text: "" }, mood = chip.textContent;
-  const moods = n.moods.includes(mood) ? n.moods.filter((x) => x !== mood) : [...n.moods, mood];
-  update(c.setNote(state, selected, { moods, text: n.text }));
+  const chip = e.target.closest("button"); if (!chip) return;
+  if (chip.id === "addChip") { addingChip = true; render(); $("chipInput").focus(); return; }
+  const mood = chip.dataset.m;
+  if (editingChips && chip.classList.contains("mine")) {
+    const next = c.removeChip(state, mood);
+    if (!next.chips.length) editingChips = false;
+    return update(next);
+  }
+  const n = state.notes[selected] || { moods: [] };
+  update(c.setNote(state, selected, { moods: n.moods.includes(mood) ? n.moods.filter((x) => x !== mood) : [...n.moods, mood] }));
+});
+function closeChipInput(save) {
+  if (!addingChip) return;
+  const v = $("chipInput").value;
+  addingChip = false;
+  save && v.trim() ? update(c.addChip(state, v)) : render();
+  $("addChip")?.focus({ preventScroll: true });
+}
+$("chips").addEventListener("keydown", (e) => {
+  if (e.target.id !== "chipInput") return;
+  if (e.key === "Enter") { e.preventDefault(); closeChipInput(true); }
+  if (e.key === "Escape") closeChipInput(false);
+});
+$("chips").addEventListener("focusout", (e) => { if (e.target.id === "chipInput") setTimeout(() => closeChipInput(true)); });
+$("editChips").addEventListener("click", () => { editingChips = !editingChips; render(); });
+$("flow").addEventListener("click", (e) => {
+  const f = e.target.closest("button")?.dataset.f; if (!f) return;
+  update(c.setNote(state, selected, { flow: state.notes[selected]?.flow === f ? null : f }));
 });
 $("text").addEventListener("input", (e) => {
-  const d = e.target.dataset.d || selected, n = state.notes[d] || { moods: [], text: "" };
-  update(c.setNote(state, d, { moods: n.moods, text: e.target.value }));
+  const d = e.target.dataset.d || selected;
+  update(c.setNote(state, d, { text: e.target.value }));
 });
 
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
@@ -382,10 +439,10 @@ document.addEventListener("visibilitychange", () => {
 
 // Passcode lock. Only a salted hash is stored, in its own key, apart from her data.
 const LOCK_KEY = "rona-lock-v1";
-const HINTS = { set: "Set a passcode", confirm: "Type it again", unlock: "Enter your passcode" };
+const HINTS = { set: "Set a passcode", confirm: "Type it again", unlock: "Enter your passcode", old: "Enter your current passcode" };
 let lock = null;
 try { lock = c.parseLock(localStorage.getItem(LOCK_KEY)); } catch {}
-let mode = "unlock", entry = "", firstCode = "", busy = false;
+let mode = "unlock", entry = "", firstCode = "", busy = false, changing = false;
 
 function drawDots() {
   [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i < entry.length));
@@ -397,7 +454,7 @@ let waitTimer = 0;
 const waitText = (ms) => { const s = Math.ceil(ms / 1000); return `Too many tries. Wait ${s} second${s === 1 ? "" : "s"}.`; };
 function watchWait() {
   clearTimeout(waitTimer);
-  if (mode !== "unlock" || !lock) return;
+  if ((mode !== "unlock" && mode !== "old") || !lock) return;
   if (c.waitLeft(lock, Date.now())) { waitTimer = setTimeout(watchWait, 1000); return; }
   if ($("lockHint").textContent.startsWith("Too many")) $("lockHint").textContent = HINTS.unlock;
 }
@@ -406,6 +463,8 @@ function showLock(m, hint = HINTS[m]) {
   clearTimeout(leaving); $("lock").classList.remove("leaving");
   mode = m; entry = ""; drawDots();
   $("lockHint").textContent = hint;
+  if (m === "unlock") changing = false;
+  $("cancel").style.visibility = changing ? "visible" : "hidden"; // keeps the keypad grid in place
   $("lock").hidden = false; $("app").hidden = true; $("app").inert = true;
 }
 // The lock fades away while the tracker rises in; instant with reduced motion.
@@ -427,22 +486,23 @@ function saveLock(l) {
 async function submit(code) {
   if (mode === "set") { firstCode = code; return showLock("confirm"); }
   if (mode === "confirm") {
-    if (code !== firstCode) { shake(); return showLock("set", "Codes didn't match. Set a passcode"); }
+    if (code !== firstCode) { shake(); return showLock("set", `Codes didn't match. Set a ${changing ? "new " : ""}passcode`); }
     saveLock(await c.makeLock(code));
+    changing = false;
     return unlockApp();
   }
   if (await c.checkCode(lock, code)) {
     if (lock.fails) saveLock({ ...lock, fails: 0 });
-    return unlockApp();
+    return mode === "old" ? showLock("set", "Set a new passcode") : unlockApp();
   }
   saveLock(c.afterWrong(lock, Date.now()));
   const left = 5 - lock.fails; // a different text each time, so screen readers announce every wrong try
-  shake(); showLock("unlock", c.waitLeft(lock, Date.now()) ? "Too many tries. Wait 30 seconds." : `Try again (${left} ${left === 1 ? "try" : "tries"} left)`);
+  shake(); showLock(mode, c.waitLeft(lock, Date.now()) ? "Too many tries. Wait 30 seconds." : `Try again (${left} ${left === 1 ? "try" : "tries"} left)`);
   watchWait();
 }
 async function press(k) {
   if (busy || $("lock").hidden || $("lock").classList.contains("leaving")) return;
-  const wait = mode === "unlock" ? c.waitLeft(lock, Date.now()) : 0; // stored, so a reload doesn't reset it
+  const wait = mode === "unlock" || mode === "old" ? c.waitLeft(lock, Date.now()) : 0; // stored, so a reload doesn't reset it
   if (wait) { entry = ""; drawDots(); $("lockHint").textContent = waitText(wait); return; }
   if (k === "del") { entry = entry.slice(0, -1); return drawDots(); }
   entry += k; drawDots();
@@ -450,8 +510,10 @@ async function press(k) {
   busy = true;
   try { await submit(entry); } finally { busy = false; }
 }
+$("changeCode").addEventListener("click", () => { changing = true; showLock("old"); $("keypad").querySelector("button").focus({ preventScroll: true }); });
 $("keypad").addEventListener("click", (e) => {
   const b = e.target.closest("button");
+  if (b?.id === "cancel") { changing = false; return unlockApp(); }
   if (b?.dataset.k) press(b.dataset.k); else if (b?.id === "del") press("del");
 });
 // Leaving for more than a minute locks it again; quick app switches don't.
@@ -460,7 +522,7 @@ document.addEventListener("visibilitychange", () => {
   // Covered on leaving, so the iPhone app switcher snapshot doesn't show the tracker.
   $("app").style.visibility = document.hidden && lock ? "hidden" : "";
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (lock && !$("app").hidden && hiddenAt !== null && Date.now() - hiddenAt > 60000) {
+  if (lock && (!$("app").hidden || changing) && hiddenAt !== null && Date.now() - hiddenAt > 60000) {
     showLock("unlock");
     $("keypad").querySelector("button").focus({ preventScroll: true }); // focus was left inside the hidden tracker
   }

@@ -421,3 +421,82 @@ test("today is announced as today; focus lands on the greeting after unlocking",
   await page.waitForSelector("#lock", { state: "hidden" });
   assert.equal(await page.evaluate(() => document.activeElement.id), "greeting");
 });
+test("she can add her own chip and use it", async () => {
+  await open();
+  await page.click("#addChip");
+  await page.fill("#chipInput", "Bloated");
+  await page.press("#chipInput", "Enter");
+  await page.click('#chips [data-m="Bloated"]');
+  assert.equal(await page.getAttribute('#chips [data-m="Bloated"]', "aria-pressed"), "true");
+  await reopen();
+  assert.equal(await page.getAttribute('#chips [data-m="Bloated"]', "aria-pressed"), "true");
+});
+test("her chip text is shown literally", async () => {
+  await open();
+  await page.click("#addChip");
+  await page.fill("#chipInput", '<b>"x"</b>');
+  await page.press("#chipInput", "Enter");
+  assert.equal(await page.locator('#chips .chip:text-is("<b>\\"x\\"</b>")').count(), 1);
+});
+test("edit removes only her own chips", async () => {
+  await open();
+  await page.click("#addChip"); await page.fill("#chipInput", "Bloated"); await page.press("#chipInput", "Enter");
+  await page.click("#editChips");
+  await page.click('#chips [data-m="Bloated"]');
+  assert.equal(await page.locator('#chips [data-m="Bloated"]').count(), 0);
+  await page.click('#chips [data-m="Calm"]'); // built-in: still a normal toggle
+  assert.equal(await page.getAttribute('#chips [data-m="Calm"]', "aria-pressed"), "true");
+});
+test("flow buttons show on period days and mark the calendar", async () => {
+  await open();
+  assert.equal(await page.isHidden("#flow"), true);
+  await page.click("#start");
+  await page.click('#flow [data-f="heavy"]');
+  assert.equal(await page.getAttribute('#flow [data-f="heavy"]', "aria-pressed"), "true");
+  assert.equal(await page.locator('#cal [data-d="2026-12-19"] .fl i').count(), 3);
+  assert.match(await page.getAttribute('#cal [data-d="2026-12-19"]', "aria-label"), /heavy flow/);
+  await page.click('#flow [data-f="heavy"]'); // tap again to clear
+  assert.equal(await page.locator('#cal [data-d="2026-12-19"] .fl').count(), 0);
+});
+test("change passcode: current code, then the new one twice", async () => {
+  await open();
+  await page.click("#changeCode");
+  await hint(page, "Enter your current passcode");
+  await typeCode(page, "1234");
+  await hint(page, "Set a new passcode");
+  await typeCode(page, "5678"); await hint(page, "Type it again"); await typeCode(page, "5678");
+  await page.waitForSelector("#app", { state: "visible" });
+  await page.reload();
+  await typeCode(page, "5678");
+  await page.waitForSelector("#app", { state: "visible" });
+});
+test("change passcode: wrong current code counts as a wrong try; cancel goes back", async () => {
+  await open();
+  await page.click("#changeCode");
+  await typeCode(page, "9999");
+  await hint(page, "Try again (4 tries left)");
+  await page.click("#cancel");
+  await page.waitForSelector("#app", { state: "visible" });
+  await page.reload(); await typeCode(page, "1234"); // old code still works
+  await page.waitForSelector("#app", { state: "visible" });
+});
+test("no cancel on the normal lock screen", async () => {
+  await page.goto(url);
+  assert.equal(await page.isVisible("#cancel"), false);
+});
+test("leaving mid-change for over a minute locks again", async () => {
+  await open();
+  await page.click("#changeCode");
+  await typeCode(page, "1234");
+  await hint(page, "Set a new passcode");
+  await visibility(true);
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 20, 2, 0));
+  await visibility(false);
+  assert.equal(await page.textContent("#lockHint"), "Enter your passcode");
+});
+test("flow alone doesn't show the 'has note' dot", async () => {
+  await open();
+  await page.click("#start");
+  await page.click('#flow [data-f="light"]');
+  assert.doesNotMatch(await page.getAttribute('#cal [data-d="2026-12-19"]', "class"), /\bnote\b/);
+});
