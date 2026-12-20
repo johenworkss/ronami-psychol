@@ -210,3 +210,56 @@ test("if storage can't save the code she is let in", async () => {
   await fresh.waitForSelector("#app", { state: "visible" });
   assert.equal(await fresh.isVisible("#saveError"), true);
 });
+
+const tryCode = async (code) => { await typeCode(page, code); await page.waitForFunction(() => !document.querySelector("#dots i.on")); };
+test("five wrong tries make her wait, even after reload", async () => {
+  await page.goto(url);
+  for (let i = 0; i < 5; i++) await tryCode("9999");
+  await hint(page, "Too many tries. Wait 30 seconds.");
+  await page.reload();
+  await tryCode("1234");
+  assert.match(await page.textContent("#lockHint"), /Wait \d+ seconds/);
+  assert.equal(await page.isHidden("#app"), true);
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 20, 0, 31));
+  await typeCode(page, "1234");
+  await page.waitForSelector("#app", { state: "visible" });
+});
+const seedPeriod = () => page.addInitScript(() => localStorage.setItem("rona-cycle-v1",
+  JSON.stringify({ v: 1, days: ["2026-12-06"], open: null, notes: {}, hintSeen: true })));
+test("forgot erases everything after confirm", async () => {
+  await seedPeriod();
+  await page.goto(url);
+  page.once("dialog", (d) => d.accept());
+  await page.click("#forgot");
+  await hint(page, "Set a passcode");
+  assert.equal(await page.isVisible("#forgot"), false);
+  await typeCode(page, "1357"); await hint(page, "Type it again"); await typeCode(page, "1357");
+  await page.waitForSelector("#app", { state: "visible" });
+  assert.equal(await page.textContent("#day"), "Hello");
+});
+test("forgot does nothing if she cancels", async () => {
+  await seedPeriod();
+  await page.goto(url);
+  page.once("dialog", (d) => d.dismiss());
+  await page.click("#forgot");
+  assert.equal(await page.textContent("#lockHint"), "Enter your passcode");
+  await typeCode(page, "1234");
+  await page.waitForSelector("#app", { state: "visible" });
+  assert.equal(await page.textContent("#day"), "14");
+});
+test("relocks after more than a minute away, not before", async () => {
+  await open();
+  const setHidden = (h) => page.evaluate((h) => {
+    Object.defineProperty(document, "hidden", { get: () => h, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, h);
+  await setHidden(true);
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 20, 0, 30));
+  await setHidden(false);
+  assert.equal(await page.isVisible("#app"), true);
+  await setHidden(true);
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 20, 2, 0));
+  await setHidden(false);
+  assert.equal(await page.textContent("#lockHint"), "Enter your passcode");
+  assert.equal(await page.isHidden("#app"), true);
+});
