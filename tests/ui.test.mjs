@@ -286,3 +286,15 @@ test("light mode unchanged", async () => {
   assert.equal(await page.$eval("body", (e) => getComputedStyle(e).backgroundColor), "rgb(251, 247, 238)");
   assert.equal(await page.$eval("#start", (e) => getComputedStyle(e).color), "rgb(255, 255, 255)");
 });
+test("next period shows as a range", async () => {
+  await open();
+  await page.click("#start"); // today 2026-12-19, expected 2027-01-16 ±2
+  assert.equal(await page.textContent("#nextDate"), "around Jan 14–18");
+});
+test("inside the range it could start any day", async () => {
+  await page.clock.setFixedTime(new Date(2026, 10, 30, 9, 0));
+  await page.addInitScript(() => localStorage.setItem("rona-cycle-v1", JSON.stringify({ v: 1, days: ["2026-11-01"], open: null, notes: {}, hintSeen: true })));
+  await open();
+  assert.equal(await page.textContent("#next"), "Could start any day now");
+  assert.equal(await page.textContent("#nextDate"), "around Nov 27 – Dec 1");
+});

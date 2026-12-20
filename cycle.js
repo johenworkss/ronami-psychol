@@ -22,9 +22,14 @@ export function runs(days) {
 
 export const starts = (days) => runs(days).map((r) => r.start);
 
-export function cycleLength(days) {
+// Recent cycle lengths, skipping gaps outside 15-60 days (usually a missed log).
+function recentGaps(days) {
   const s = starts(days);
-  const gaps = s.slice(1).map((d, i) => diffDays(s[i], d)).filter((g) => g >= 15 && g <= 60).slice(-6);
+  return s.slice(1).map((d, i) => diffDays(s[i], d)).filter((g) => g >= 15 && g <= 60).slice(-6);
+}
+
+export function cycleLength(days) {
+  const gaps = recentGaps(days);
   return gaps.length ? avg(gaps) : 28;
 }
 
@@ -51,8 +56,12 @@ export function predict(days, today) {
   const last = s.at(-1), length = cycleLength(days);
   const nextStart = addDays(last, length), daysUntil = diffDays(today, nextStart);
   const ovulation = addDays(nextStart, -14);
-  return { day: diffDays(last, today) + 1, length, nextStart, daysUntil, late: daysUntil < 0,
-    fertileFrom: addDays(ovulation, -5), fertileTo: ovulation };
+  // Range: half her shortest-to-longest spread, 1 to 5 days each side; 2 until there are two cycles to compare.
+  const g = recentGaps(days);
+  const spread = g.length < 2 ? 2 : Math.min(5, Math.max(1, Math.round((Math.max(...g) - Math.min(...g)) / 2)));
+  const nextTo = addDays(nextStart, spread);
+  return { day: diffDays(last, today) + 1, length, nextStart, daysUntil, late: today > nextTo,
+    fertileFrom: addDays(ovulation, -5), fertileTo: ovulation, nextFrom: addDays(nextStart, -spread), nextTo };
 }
 
 export const greeting = (hour) =>

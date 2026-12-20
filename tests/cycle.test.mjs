@@ -32,7 +32,7 @@ test("periodLength averages runs, default 5", () => {
 test("predict with default length", () => {
   const p = c.predict(["2026-12-06", "2026-12-07"], "2026-12-19");
   assert.deepEqual(p, { day: 14, length: 28, nextStart: "2027-01-03", daysUntil: 15,
-    late: false, fertileFrom: "2026-12-15", fertileTo: "2026-12-20" });
+    late: false, fertileFrom: "2026-12-15", fertileTo: "2026-12-20", nextFrom: "2027-01-01", nextTo: "2027-01-05" });
 });
 test("predict late", () => {
   const p = c.predict(["2026-11-01"], "2026-12-02");
@@ -137,4 +137,17 @@ test("history shows an outlier gap but leaves it out of the stats", () => {
   const h = c.history(["2026-06-01", "2026-08-30", "2026-09-27"]); // 90 days (missed logging), then 28
   assert.equal(h.cycles[2].length, 90);
   assert.deepEqual([h.average, h.shortest, h.longest], [28, 28, 28]);
+});
+
+test("prediction range widens with how much her cycles vary", () => {
+  const p = c.predict(["2026-08-01", "2026-08-26", "2026-09-23", "2026-10-23"], "2026-10-30"); // gaps 25, 28, 30
+  assert.equal(p.nextStart, "2026-11-20");
+  assert.deepEqual([p.nextFrom, p.nextTo], ["2026-11-17", "2026-11-23"]); // ±3
+  const steady = c.predict(["2026-08-01", "2026-08-29", "2026-09-26"], "2026-10-01"); // 28, 28
+  assert.deepEqual([steady.nextFrom, steady.nextTo], ["2026-10-23", "2026-10-25"]); // ±1 at least
+});
+test("not late until past the end of the range", () => {
+  assert.equal(c.predict(["2026-11-01"], "2026-11-30").late, false); // expected 11-29, range to 12-01
+  assert.equal(c.predict(["2026-11-01"], "2026-12-01").late, false);
+  assert.equal(c.predict(["2026-11-01"], "2026-12-02").late, true);
 });

@@ -188,6 +188,10 @@ const $ = (id) => document.getElementById(id);
 const today = () => c.localISO(new Date());
 const asDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
 const fmt = (iso, opts) => asDate(iso).toLocaleDateString("en-US", opts);
+// "Jan 14–18", or "Nov 27 – Dec 1" across months.
+const range = (from, to) => from.slice(0, 7) === to.slice(0, 7)
+  ? `${fmt(from, { month: "short", day: "numeric" })}–${fmt(to, { day: "numeric" })}`
+  : `${fmt(from, { month: "short", day: "numeric" })} – ${fmt(to, { month: "short", day: "numeric" })}`;
 
 function load() {
   let raw = null;
@@ -224,8 +228,8 @@ function renderRing(t) {
   day.textContent = p.day; day.className = "day";
   $("of").textContent = `of ${p.length} days`;
   $("ring").setAttribute("aria-label", `Day ${p.day} of ${p.length}`);
-  next.textContent = p.late ? "A few days late" : p.daysUntil === 0 ? "Could start today" : `Next one in about ${p.daysUntil} day${p.daysUntil === 1 ? "" : "s"}`;
-  nextDate.textContent = p.late ? "Take care of yourself" : "around " + fmt(p.nextStart, { weekday: "short", month: "short", day: "numeric" });
+  next.textContent = p.late ? "A few days late" : p.daysUntil <= 0 ? "Could start any day now" : `Next one in about ${p.daysUntil} day${p.daysUntil === 1 ? "" : "s"}`;
+  nextDate.textContent = p.late ? "Take care of yourself" : "around " + range(p.nextFrom, p.nextTo);
   requestAnimationFrame(() => arc.style.strokeDashoffset = C * (1 - Math.min(p.day / p.length, 1)));
   return p;
 }
