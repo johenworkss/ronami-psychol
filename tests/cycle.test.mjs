@@ -118,3 +118,23 @@ test("five wrong tries start a 30 second wait", () => {
   assert.equal(l.fails, 0); assert.equal(c.waitLeft(l, 1000), 30000);
   assert.equal(c.waitLeft(l, 31000), 0);
 });
+
+const hist = ["2026-10-14", "2026-10-15", "2026-11-11", "2026-11-12", "2026-11-13", "2026-12-06", "2026-12-07"];
+test("history lists cycles newest first with lengths", () => {
+  const h = c.history(hist);
+  assert.deepEqual(h.cycles, [
+    { start: "2026-12-06", length: null, period: 2 },
+    { start: "2026-11-11", length: 25, period: 3 },
+    { start: "2026-10-14", length: 28, period: 2 },
+  ]);
+  assert.deepEqual([h.average, h.shortest, h.longest], [27, 25, 28]);
+});
+test("history is empty with no periods, and has no stats with one", () => {
+  assert.deepEqual(c.history([]), { cycles: [], average: null, shortest: null, longest: null });
+  assert.equal(c.history(["2026-12-06"]).average, null);
+});
+test("history shows an outlier gap but leaves it out of the stats", () => {
+  const h = c.history(["2026-06-01", "2026-08-30", "2026-09-27"]); // 90 days (missed logging), then 28
+  assert.equal(h.cycles[2].length, 90);
+  assert.deepEqual([h.average, h.shortest, h.longest], [28, 28, 28]);
+});

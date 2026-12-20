@@ -78,6 +78,15 @@
   textarea { width: 100%; margin-top: 12px; min-height: 70px; border: 1.5px solid var(--card); border-radius: 12px; padding: 10px 12px;
              background: #fff; font: 15px/1.4 var(--sans); color: var(--ink); resize: vertical; }
 
+  .history { margin-top: 18px; }
+  .history h2 { font: 500 20px var(--serif); }
+  #historyStats { font-size: 14px; color: var(--ink-soft); margin: 4px 0 8px; }
+  #historyList { list-style: none; padding: 0; }
+  #historyList li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--paper); font-size: 15px; }
+  #historyList .when { font-family: var(--serif); font-size: 16px; }
+  #historyList .len { color: var(--ink-soft); }
+  #historyList .now { color: var(--violet); font-weight: 600; }
+
   .fine { margin-top: 14px; font-size: 12px; color: var(--ink-soft); text-align: center; }
 
   #lock { position: fixed; inset: 0; z-index: 10; background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -151,6 +160,12 @@
       <div class="chips" id="chips"></div>
       <textarea id="text" placeholder="A note for yourself…" aria-label="Note"></textarea>
     </div>
+  </section>
+
+  <section class="card history" id="history" hidden>
+    <h2>Your cycles</h2>
+    <p id="historyStats"></p>
+    <ol id="historyList"></ol>
   </section>
 
   <p class="fine">Fertile days are a rough estimate. Not for birth control.<br>Everything stays on this phone.</p>
@@ -236,6 +251,16 @@ function renderNote(t) {
   if (document.activeElement !== $("text")) $("text").value = n.text;
 }
 
+function renderHistory() {
+  const h = c.history(state.days);
+  $("history").hidden = !h.cycles.length;
+  $("historyStats").textContent = h.average
+    ? `Average ${h.average} days · shortest ${h.shortest} · longest ${h.longest}`
+    : "Log your next period to see your average.";
+  $("historyList").innerHTML = h.cycles.map((x) => `<li><span class="when">${fmt(x.start, { month: "short", day: "numeric" })}</span> ` +
+    `<span class="len">${x.length ? `${x.length} days` : '<b class="now">now</b>'} · period ${x.period} day${x.period === 1 ? "" : "s"}</span></li>`).join("");
+}
+
 function render() {
   const t = today();
   $("greeting").textContent = `${c.greeting(new Date().getHours())}, Rona`;
@@ -245,6 +270,7 @@ function render() {
   start.classList.toggle("ending", !!state.open);
   renderCalendar(t, p);
   renderNote(t);
+  renderHistory();
 }
 
 $("start").addEventListener("click", () => {

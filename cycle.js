@@ -28,6 +28,18 @@ export function cycleLength(days) {
   return gaps.length ? avg(gaps) : 28;
 }
 
+// Every cycle, newest first. The current one has no length yet. Stats skip gaps outside 15-60 days
+// (usually a missed log); the average is the same one the prediction uses.
+export function history(days) {
+  const r = runs(days);
+  const cycles = r.map((x, i) => ({ start: x.start, length: r[i + 1] ? diffDays(x.start, r[i + 1].start) : null,
+    period: diffDays(x.start, x.end) + 1 })).reverse();
+  const valid = cycles.map((x) => x.length).filter((g) => g >= 15 && g <= 60);
+  return valid.length
+    ? { cycles, average: cycleLength(days), shortest: Math.min(...valid), longest: Math.max(...valid) }
+    : { cycles, average: null, shortest: null, longest: null };
+}
+
 export function periodLength(days) {
   const r = runs(days);
   return r.length ? avg(r.map((x) => diffDays(x.start, x.end) + 1)) : 5;

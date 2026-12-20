@@ -254,3 +254,19 @@ test("no backup, restore or forgot controls", async () => {
   for (const id of ["#export", "#import", "#importFile", "#forgot"]) assert.equal(await page.locator(id).count(), 0, id);
   assert.equal(await page.locator("#keypad > *").count(), 12); // grid keeps its shape
 });
+test("cycle history card", async () => {
+  await page.addInitScript(() => localStorage.setItem("rona-cycle-v1", JSON.stringify({ v: 1, open: null, notes: {}, hintSeen: true,
+    days: ["2026-10-14", "2026-10-15", "2026-11-11", "2026-11-12", "2026-11-13", "2026-12-06", "2026-12-07"] })));
+  await open();
+  assert.equal(await page.textContent("#historyStats"), "Average 27 days · shortest 25 · longest 28");
+  const rows = await page.locator("#historyList li").allTextContents();
+  assert.deepEqual(rows.map((r) => r.replace(/\s+/g, " ").trim()), [
+    "Dec 6 now · period 2 days", "Nov 11 25 days · period 3 days", "Oct 14 28 days · period 2 days"]);
+});
+test("cycle history hidden with nothing logged, hint with one period", async () => {
+  await open();
+  assert.equal(await page.isHidden("#history"), true);
+  await page.click("#start");
+  assert.equal(await page.isVisible("#history"), true);
+  assert.equal(await page.textContent("#historyStats"), "Log your next period to see your average.");
+});
