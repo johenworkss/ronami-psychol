@@ -82,10 +82,39 @@
   #importError { text-align: center; font-size: 14px; color: var(--violet-deep); margin-top: 8px; }
   .fine { margin-top: 14px; font-size: 12px; color: var(--ink-soft); text-align: center; }
 
-  @media (prefers-reduced-motion: reduce) { .ring .arc { transition: none; } }
+  #lock { position: fixed; inset: 0; z-index: 10; background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center;
+          padding: max(28px, env(safe-area-inset-top)) 22px max(28px, env(safe-area-inset-bottom)); text-align: center; }
+  #lock h1 { font: 500 30px/1.15 var(--serif); letter-spacing: -.01em; }
+  #lockHint { font: italic 17px/1.45 var(--serif); color: var(--violet-deep); margin-top: 8px; min-height: 1.45em; max-width: 30ch; }
+  #dots { display: flex; gap: 18px; margin: 30px 0 40px; }
+  #dots i { width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--violet); transition: background .15s; }
+  #dots i.on { background: var(--violet); }
+  #dots.shake { animation: shake .3s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  #keypad { display: grid; grid-template-columns: repeat(3, 76px); gap: 16px 26px; }
+  #keypad button { width: 76px; height: 76px; border: 0; border-radius: 50%; background: var(--card); color: var(--violet-deep);
+                   font: 500 30px/1 var(--serif); transition: background .12s, color .12s; -webkit-tap-highlight-color: transparent; }
+  #keypad button:active { background: var(--violet); color: #fff; }
+  #keypad .text { background: none; color: var(--violet); font: 15px var(--sans); }
+  #keypad .text:active { background: var(--card); color: var(--violet-deep); }
+
+  @media (prefers-reduced-motion: reduce) { .ring .arc { transition: none; } #dots.shake { animation: none; } }
 </style>
 </head>
 <body>
+  <section id="lock" aria-labelledby="lockTitle">
+    <h1 id="lockTitle">Hello, Rona</h1>
+    <p id="lockHint" role="status"></p>
+    <div id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div id="keypad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button class="text" id="forgot">Forgot?</button><button data-k="0">0</button><button class="text" id="del" aria-label="Delete">⌫</button>
+    </div>
+  </section>
+
+  <div id="app" hidden inert>
   <p class="notice error" id="saveError" role="alert" hidden>Couldn't save on this phone. Your changes will be lost when you close the app.</p>
   <p class="notice" id="iosHint" hidden><span>Tip: tap Share, then Add to Home Screen, so your notes stay safe.</span><button id="hintOk">OK</button></p>
 
@@ -128,6 +157,7 @@
   </footer>
   <p id="importError" role="alert"></p>
   <p class="fine">Fertile days are a rough estimate. Not for birth control.<br>Everything stays on this phone.</p>
+  </div>
 
 <script type="module">
 import * as c from "./cycle.js";
@@ -277,7 +307,54 @@ document.addEventListener("visibilitychange", () => {
   update(c.settle(state, t));
 });
 
+// Passcode lock. Only a salted hash is stored, in its own key, so backups never carry it.
+const LOCK_KEY = "rona-lock-v1";
+const HINTS = { set: "Set a passcode", confirm: "Type it again", unlock: "Enter your passcode" };
+let lock = null;
+try { lock = c.parseLock(localStorage.getItem(LOCK_KEY)); } catch {}
+let mode = "unlock", entry = "", firstCode = "", busy = false;
+
+function drawDots() { [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i < entry.length)); }
+function shake() { const d = $("dots"); d.classList.remove("shake"); void d.offsetWidth; d.classList.add("shake"); }
+function showLock(m, hint = HINTS[m]) {
+  mode = m; entry = ""; drawDots();
+  $("lockHint").textContent = hint;
+  $("lock").hidden = false; $("app").hidden = true; $("app").inert = true;
+}
+function unlockApp() { $("lock").hidden = true; $("app").hidden = false; $("app").inert = false; render(); }
+function saveLock(l) {
+  lock = l;
+  try { localStorage.setItem(LOCK_KEY, JSON.stringify(l)); } catch { $("saveError").hidden = false; }
+}
+
+async function submit(code) {
+  if (mode === "set") { firstCode = code; return showLock("confirm"); }
+  if (mode === "confirm") {
+    if (code !== firstCode) { shake(); return showLock("set", "Codes didn't match. Set a passcode"); }
+    saveLock(await c.makeLock(code));
+    return unlockApp();
+  }
+  if (await c.checkCode(lock, code)) return unlockApp();
+  shake(); showLock("unlock", "Try again");
+}
+async function press(k) {
+  if (busy || $("lock").hidden) return;
+  if (k === "del") { entry = entry.slice(0, -1); return drawDots(); }
+  entry += k; drawDots();
+  if (entry.length < 4) return;
+  busy = true;
+  try { await submit(entry); } finally { busy = false; }
+}
+$("keypad").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b?.dataset.k) press(b.dataset.k); else if (b?.id === "del") press("del");
+});
+document.addEventListener("keydown", (e) => {
+  if (/^[0-9]$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("del");
+});
+
 render();
+showLock(lock ? "unlock" : "set");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>

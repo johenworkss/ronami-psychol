@@ -5,12 +5,19 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as c from "../cycle.js";
 
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 const root = fileURLToPath(new URL("..", import.meta.url));
 const types = { ".html": "text/html", ".js": "text/javascript", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png" };
 
-let server, url, browser, context, page;
+let server, url, browser, context, page, LOCK;
+
+// Every test starts with passcode 1234 set; open() and reopen() type it.
+const typeCode = async (p, code) => { for (const k of code) await p.click(`#keypad [data-k="${k}"]`); };
+const hint = (p, text) => p.waitForFunction((t) => document.getElementById("lockHint").textContent === t, text);
+const open = async () => { await page.goto(url); await typeCode(page, "1234"); await page.waitForSelector("#app", { state: "visible" }); };
+const reopen = async () => { await page.reload(); await typeCode(page, "1234"); await page.waitForSelector("#app", { state: "visible" }); };
 
 before(async () => {
   server = createServer(async (req, res) => {
@@ -22,6 +29,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   url = `http://127.0.0.1:${server.address().port}/`;
   browser = await chromium.launch();
+  LOCK = JSON.stringify(await c.makeLock("1234"));
 });
 after(async () => { await browser.close(); server.close(); });
 
@@ -30,11 +38,12 @@ beforeEach(async () => {
   page = await context.newPage();
   page.setDefaultTimeout(3000);
   await page.clock.setFixedTime(new Date(2026, 11, 19, 20, 0));
+  await page.addInitScript((l) => { if (!localStorage.getItem("rona-lock-v1")) localStorage.setItem("rona-lock-v1", l); }, LOCK);
 });
 afterEach(async () => { await context.close(); });
 
 test("first open shows greeting and empty state", async () => {
-  await page.goto(url);
+  await open();
   assert.equal(await page.textContent("#greeting"), "Good evening, Rona");
   assert.equal(await page.textContent("#message"), "How are you, babes?");
   assert.equal(await page.textContent("#next"), "Tap below when your period starts");
@@ -42,17 +51,17 @@ test("first open shows greeting and empty state", async () => {
 });
 
 test("logging a period updates ring and survives reload", async () => {
-  await page.goto(url);
+  await open();
   await page.click("#start");
   assert.equal(await page.textContent("#day"), "1");
   assert.equal(await page.textContent("#start"), "My period ended today");
-  await page.reload();
+  await reopen();
   assert.equal(await page.textContent("#day"), "1");
   assert.equal(await page.textContent("#next"), "Next one in about 28 days");
 });
 
 test("tapping a past day and marking it as a period day", async () => {
-  await page.goto(url);
+  await open();
   await page.click('#cal [data-d="2026-12-06"]');
   assert.equal(await page.textContent("#noteTitle"), "Sunday, December 6");
   await page.click("#markDay");
@@ -64,31 +73,31 @@ test("tapping a past day and marking it as a period day", async () => {
 });
 
 test("month navigation", async () => {
-  await page.goto(url);
+  await open();
   assert.equal(await page.textContent("#monthTitle"), "December 2026");
   await page.click("#nextMonth");
   assert.equal(await page.textContent("#monthTitle"), "January 2027");
 });
 
 test("notes and moods are saved", async () => {
-  await page.goto(url);
+  await open();
   await page.click('#chips button:text("Cramps")');
   await page.fill("#text", "Tea helped");
-  await page.reload();
+  await reopen();
   assert.equal(await page.getAttribute('#chips button:text("Cramps")', "aria-pressed"), "true");
   assert.equal(await page.inputValue("#text"), "Tea helped");
 });
 
 test("storage failure shows message, no crash", async () => {
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error("quota"); }; });
-  await page.goto(url);
+  await open();
   await page.click("#start");
   assert.equal(await page.isVisible("#saveError"), true);
   assert.equal(await page.textContent("#day"), "1");
 });
 
 test("bad import keeps data and shows why", async () => {
-  await page.goto(url);
+  await open();
   await page.click("#start");
   await page.setInputFiles("#importFile", { name: "x.json", mimeType: "application/json", buffer: Buffer.from("hello") });
   assert.match(await page.textContent("#importError"), /Not a backup/);
@@ -96,7 +105,7 @@ test("bad import keeps data and shows why", async () => {
 });
 
 test("good import replaces data after confirm", async () => {
-  await page.goto(url);
+  await open();
   page.on("dialog", (d) => d.accept());
   const backup = { v: 1, days: ["2026-12-06", "2026-12-07"], open: null, notes: {}, hintSeen: true };
   await page.setInputFiles("#importFile", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
@@ -104,23 +113,23 @@ test("good import replaces data after confirm", async () => {
 });
 
 test("export downloads a dated backup", async () => {
-  await page.goto(url);
+  await open();
   await page.click("#start");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);
   assert.equal(dl.suggestedFilename(), "rona-cycle-2026-12-19.json");
 });
 
 test("works offline after first visit", async () => {
-  await page.goto(url);
+  await open();
   await page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 10000 });
   await context.setOffline(true);
-  await page.reload();
+  await reopen();
   assert.equal(await page.textContent("#message"), "How are you, babes?");
   assert.equal(await page.textContent("#next"), "Tap below when your period starts");
 });
 
 test("installable: manifest is linked and valid", async () => {
-  await page.goto(url);
+  await open();
   const href = await page.getAttribute('link[rel="manifest"]', "href");
   const m = await (await fetch(new URL(href, url))).json();
   assert.equal(m.name, "For Rona");
@@ -130,7 +139,7 @@ test("installable: manifest is linked and valid", async () => {
 
 test("an app left open overnight catches up when shown again", async () => {
   await page.clock.setFixedTime(new Date(2026, 11, 14, 9, 0));
-  await page.goto(url);
+  await open();
   await page.click("#start");
   await page.clock.setFixedTime(new Date(2026, 11, 17, 9, 0));
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
@@ -144,4 +153,60 @@ test("unreadable saved data is kept aside, not erased", async () => {
   await page.addInitScript((r) => { if (!localStorage.getItem("rona-cycle-v1-bad")) localStorage.setItem("rona-cycle-v1", r); }, raw);
   await page.goto(url);
   assert.equal(await page.evaluate(() => localStorage.getItem("rona-cycle-v1-bad")), raw);
+});
+
+test("first open asks to set a passcode, then it unlocks with it", async () => {
+  const fresh = await context.newPage(); // no seeded passcode
+  await fresh.goto(url);
+  assert.equal(await fresh.textContent("#lockHint"), "Set a passcode");
+  assert.equal(await fresh.isHidden("#app"), true);
+  await typeCode(fresh, "1357");
+  await hint(fresh, "Type it again");
+  await typeCode(fresh, "1357");
+  await fresh.waitForSelector("#app", { state: "visible" });
+  await fresh.reload();
+  assert.equal(await fresh.textContent("#lockHint"), "Enter your passcode");
+  assert.ok(!(await fresh.evaluate(() => localStorage.getItem("rona-lock-v1"))).includes("1357"));
+});
+test("mismatched confirm starts over", async () => {
+  const fresh = await context.newPage();
+  await fresh.goto(url);
+  await typeCode(fresh, "1357");
+  await hint(fresh, "Type it again");
+  await typeCode(fresh, "2468");
+  await hint(fresh, "Codes didn't match. Set a passcode");
+  assert.equal(await fresh.isHidden("#app"), true);
+});
+test("wrong code says try again, right code unlocks", async () => {
+  await page.goto(url);
+  assert.equal(await page.textContent("#lockHint"), "Enter your passcode");
+  await typeCode(page, "9999");
+  await hint(page, "Try again");
+  assert.match(await page.getAttribute("#dots", "class"), /shake/);
+  assert.equal(await page.isHidden("#app"), true);
+  await typeCode(page, "1234");
+  await page.waitForSelector("#app", { state: "visible" });
+});
+test("delete removes the last digit", async () => {
+  await page.goto(url);
+  await typeCode(page, "12");
+  await page.click("#del");
+  assert.equal(await page.locator("#dots i.on").count(), 1);
+});
+test("locked tracker is inert", async () => {
+  await page.goto(url);
+  assert.notEqual(await page.getAttribute("#app", "inert"), null);
+  await typeCode(page, "1234");
+  await page.waitForSelector("#app", { state: "visible" });
+  assert.equal(await page.getAttribute("#app", "inert"), null);
+});
+test("if storage can't save the code she is let in", async () => {
+  const fresh = await context.newPage();
+  await fresh.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error("quota"); }; });
+  await fresh.goto(url);
+  await typeCode(fresh, "1357");
+  await hint(fresh, "Type it again");
+  await typeCode(fresh, "1357");
+  await fresh.waitForSelector("#app", { state: "visible" });
+  assert.equal(await fresh.isVisible("#saveError"), true);
 });
