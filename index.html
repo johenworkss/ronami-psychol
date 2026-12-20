@@ -78,8 +78,6 @@
   textarea { width: 100%; margin-top: 12px; min-height: 70px; border: 1.5px solid var(--card); border-radius: 12px; padding: 10px 12px;
              background: #fff; font: 15px/1.4 var(--sans); color: var(--ink); resize: vertical; }
 
-  footer { margin-top: 26px; display: flex; justify-content: center; gap: 22px; }
-  #importError { text-align: center; font-size: 14px; color: var(--violet-deep); margin-top: 8px; }
   .fine { margin-top: 14px; font-size: 12px; color: var(--ink-soft); text-align: center; }
 
   #lock { position: fixed; inset: 0; z-index: 10; background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -115,7 +113,7 @@
       <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
       <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
       <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
-      <button class="text" id="forgot">Forgot?</button><button data-k="0">0</button><button class="text" id="del" aria-label="Delete">⌫</button>
+      <span aria-hidden="true"></span><button data-k="0">0</button><button class="text" id="del" aria-label="Delete">⌫</button>
     </div>
   </section>
 
@@ -155,12 +153,6 @@
     </div>
   </section>
 
-  <footer>
-    <button class="link" id="export">Back up</button>
-    <button class="link" id="import">Restore</button>
-    <input type="file" id="importFile" accept="application/json,.json" hidden>
-  </footer>
-  <p id="importError" role="alert"></p>
   <p class="fine">Fertile days are a rough estimate. Not for birth control.<br>Everything stays on this phone.</p>
   </div>
 
@@ -282,24 +274,6 @@ $("text").addEventListener("input", (e) => {
   update(c.setNote(state, selected, { moods: n.moods, text: e.target.value }));
 });
 
-$("export").addEventListener("click", () => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
-  a.download = `rona-cycle-${today()}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-});
-$("import").addEventListener("click", () => $("importFile").click());
-$("importFile").addEventListener("change", async (e) => {
-  const file = e.target.files[0]; e.target.value = "";
-  if (!file) return;
-  $("importError").textContent = "";
-  try {
-    const next = c.parseBackup(await file.text());
-    if (confirm("Replace everything on this phone with this backup?")) update(c.settle(next, today()));
-  } catch (err) { $("importError").textContent = `${err.message}. Nothing was changed.`; }
-});
-
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
 $("iosHint").hidden = !ios || state.hintSeen;
 $("hintOk").addEventListener("click", () => { $("iosHint").hidden = true; update({ ...state, hintSeen: true }); });
@@ -325,7 +299,6 @@ function showLock(m, hint = HINTS[m]) {
   clearTimeout(leaving); $("lock").classList.remove("leaving");
   mode = m; entry = ""; drawDots();
   $("lockHint").textContent = hint;
-  $("forgot").style.visibility = m === "unlock" ? "visible" : "hidden"; // keeps the keypad grid in place
   $("lock").hidden = false; $("app").hidden = true; $("app").inert = true;
 }
 // The lock fades away while the tracker rises in; instant with reduced motion.
@@ -370,13 +343,6 @@ async function press(k) {
 $("keypad").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (b?.dataset.k) press(b.dataset.k); else if (b?.id === "del") press("del");
-});
-$("forgot").addEventListener("click", () => {
-  if (!confirm("Forgot your passcode? This erases everything on this phone. You can restore a backup after.")) return;
-  try { for (const k of [KEY, KEY + "-bad", LOCK_KEY]) localStorage.removeItem(k); } catch {}
-  lock = null; state = c.emptyState(); selected = today(); month = selected.slice(0, 7);
-  save(); render();
-  showLock("set");
 });
 // Leaving for more than a minute locks it again; quick app switches don't.
 let hiddenAt = null;

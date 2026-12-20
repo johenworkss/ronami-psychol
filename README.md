@@ -18,11 +18,11 @@ Every push to the main branch redeploys it. Her app picks up the new version the
   Use the home-screen icon, not the Safari tab: Safari can clear data for tabs that go unused for a week.
 - **Android:** open it in **Chrome**, tap the **⋮** menu, then **Install app**.
 
-## Backups
+## No backups
 
-**Back up** saves a file such as `rona-cycle-2026-12-19.json`. Keep it somewhere safe, for example iCloud Drive or Google Drive.
-**Restore** loads that file and replaces everything on the phone, after she confirms.
-Do this before she gets a new phone.
+There is no backup or restore, and no "forgot passcode". Her data exists only in this app on this phone.
+It is lost if she deletes the home-screen app, changes phones, or the phone clears the site's data.
+If she forgets the passcode, the only way in is clearing the site's data in her phone's settings, which erases everything.
 
 ## Development
 

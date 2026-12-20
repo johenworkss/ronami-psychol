@@ -96,28 +96,8 @@ test("storage failure shows message, no crash", async () => {
   assert.equal(await page.textContent("#day"), "1");
 });
 
-test("bad import keeps data and shows why", async () => {
-  await open();
-  await page.click("#start");
-  await page.setInputFiles("#importFile", { name: "x.json", mimeType: "application/json", buffer: Buffer.from("hello") });
-  assert.match(await page.textContent("#importError"), /Not a backup/);
-  assert.equal(await page.textContent("#day"), "1");
-});
 
-test("good import replaces data after confirm", async () => {
-  await open();
-  page.on("dialog", (d) => d.accept());
-  const backup = { v: 1, days: ["2026-12-06", "2026-12-07"], open: null, notes: {}, hintSeen: true };
-  await page.setInputFiles("#importFile", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
-  await page.waitForFunction(() => document.querySelector("#day").textContent === "14");
-});
 
-test("export downloads a dated backup", async () => {
-  await open();
-  await page.click("#start");
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);
-  assert.equal(dl.suggestedFilename(), "rona-cycle-2026-12-19.json");
-});
 
 test("works offline after first visit", async () => {
   await open();
@@ -226,27 +206,6 @@ test("five wrong tries make her wait, even after reload", async () => {
 });
 const seedPeriod = () => page.addInitScript(() => localStorage.setItem("rona-cycle-v1",
   JSON.stringify({ v: 1, days: ["2026-12-06"], open: null, notes: {}, hintSeen: true })));
-test("forgot erases everything after confirm", async () => {
-  await seedPeriod();
-  await page.goto(url);
-  page.once("dialog", (d) => d.accept());
-  await page.click("#forgot");
-  await hint(page, "Set a passcode");
-  assert.equal(await page.isVisible("#forgot"), false);
-  await typeCode(page, "1357"); await hint(page, "Type it again"); await typeCode(page, "1357");
-  await page.waitForSelector("#app", { state: "visible" });
-  assert.equal(await page.textContent("#day"), "Hello");
-});
-test("forgot does nothing if she cancels", async () => {
-  await seedPeriod();
-  await page.goto(url);
-  page.once("dialog", (d) => d.dismiss());
-  await page.click("#forgot");
-  assert.equal(await page.textContent("#lockHint"), "Enter your passcode");
-  await typeCode(page, "1234");
-  await page.waitForSelector("#app", { state: "visible" });
-  assert.equal(await page.textContent("#day"), "14");
-});
 test("relocks after more than a minute away, not before", async () => {
   await open();
   const setHidden = (h) => page.evaluate((h) => {
@@ -274,14 +233,6 @@ test("tracker is covered as soon as she leaves, for the app switcher", async () 
   await setHidden(false); // back within a minute: no code needed
   assert.equal(await page.isVisible("#greeting"), true);
 });
-test("forgot also erases data that was set aside", async () => {
-  await page.addInitScript(() => localStorage.setItem("rona-cycle-v1-bad", "old"));
-  await page.goto(url);
-  page.once("dialog", (d) => d.accept());
-  await page.click("#forgot");
-  await hint(page, "Set a passcode");
-  assert.equal(await page.evaluate(() => localStorage.getItem("rona-cycle-v1-bad")), null);
-});
 test("unlocking fades the lock screen away", async () => {
   await page.goto(url);
   await typeCode(page, "1234");
@@ -297,4 +248,9 @@ test("no unlock animation with reduced motion", async () => {
   await page.waitForSelector("#app", { state: "visible" });
   assert.equal(await page.isHidden("#lock"), true);
   assert.doesNotMatch(await page.getAttribute("#lock", "class") ?? "", /leaving/);
+});
+test("no backup, restore or forgot controls", async () => {
+  await page.goto(url);
+  for (const id of ["#export", "#import", "#importFile", "#forgot"]) assert.equal(await page.locator(id).count(), 0, id);
+  assert.equal(await page.locator("#keypad > *").count(), 12); // grid keeps its shape
 });
